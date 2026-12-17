@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import requests
 import argparse
@@ -365,7 +366,23 @@ def label_info(dataset):
     return labels, dataset.get('labeling_level')
 
 
-def matches_filters(dataset, labels=None, labeling_levels=None, types=None):
+def _size_ranges(min_download_mib=None, max_download_mib=None,
+                 min_unpacked_mib=None, max_unpacked_mib=None):
+    ranges = []
+    for field, low, high in [('download_mib', min_download_mib, max_download_mib),
+                             ('unpacked_mib', min_unpacked_mib, max_unpacked_mib)]:
+        if low is None and high is None:
+            continue
+        for limit in (low, high):
+            if limit is not None and (not math.isfinite(limit) or limit < 0):
+                raise ValueError(f'{field} limits must be finite and non-negative')
+        if low is not None and high is not None and low > high:
+            raise ValueError(f'{field} minimum cannot exceed maximum')
+        ranges.append((field, low, high))
+    return ranges
+
+
+def matches_filters(dataset, labels=None, labeling_levels=None, types=None, size_ranges=()):
     dataset_labels, dataset_level = label_info(dataset)
     if labels is not None and dataset_labels not in labels:
         return False
@@ -373,6 +390,10 @@ def matches_filters(dataset, labels=None, labeling_levels=None, types=None):
         return False
     if types is not None and dataset.get('type') not in types:
         return False
+    for field, low, high in size_ranges:
+        size = dataset.get(field)
+        if size is None or (low is not None and size < low) or (high is not None and size > high):
+            return False
     return True
 
 
@@ -432,10 +453,17 @@ def fetch_datasets(datasets, root_folder, local_copy_folder=None):
     return paths
 
 
-def list_datasets(labels=None, labeling_levels=None, types=None, config=None):
-    """See what can be downloaded: the config's entries as dicts, narrowed by the CLI's filters."""
-    return [d for d in load_datasets(config or DEFAULT_CONFIG)['datasets']
-            if matches_filters(d, labels, labeling_levels, types)]
+def list_datasets(labels=None, labeling_levels=None, types=None, config=None, *,
+                  min_download_mib=None, max_download_mib=None,
+                  min_unpacked_mib=None, max_unpacked_mib=None):
+    """List matching entries. MiB bounds are inclusive and exclude unknown sizes."""
+    ranges = _size_ranges(min_download_mib, max_download_mib, min_unpacked_mib, max_unpacked_mib)
+    return _filtered_datasets(config or DEFAULT_CONFIG, labels, labeling_levels, types, ranges)
+
+
+def _filtered_datasets(config, labels, labeling_levels, types, ranges):
+    return [d for d in load_datasets(config)['datasets']
+            if matches_filters(d, labels, labeling_levels, types, ranges)]
 
 
 def download(names, destination=None, config=None):
@@ -459,7 +487,7 @@ def download(names, destination=None, config=None):
 
 
 def main(dest_base_folder, yaml_file, only_datasets=None, labels=None, labeling_levels=None,
-         types=None):
+         types=None, size_ranges=()):
     """
     Downloads and unzips datasets to the specified base folder.
 
@@ -493,15 +521,15 @@ def main(dest_base_folder, yaml_file, only_datasets=None, labels=None, labeling_
         ignored = len(available) - len(only_datasets)
         print(f'Downloading only: {", ".join(sorted(only_datasets))} '
               f'({ignored} other dataset(s) in {yaml_file} ignored).')
-    if labels is not None or labeling_levels is not None or types is not None:
+    if labels is not None or labeling_levels is not None or types is not None or size_ranges:
         matching = [d['name'] for d in data['datasets']
-                    if matches_filters(d, labels, labeling_levels, types)]
+                    if matches_filters(d, labels, labeling_levels, types, size_ranges)]
         print(f'Filters match: {", ".join(matching) if matching else "nothing"}.')
 
     selected = []
     for dataset in data['datasets']:
         name = dataset['name']
-        if not matches_filters(dataset, labels, labeling_levels, types):
+        if not matches_filters(dataset, labels, labeling_levels, types, size_ranges):
             if only_datasets is not None and name in only_datasets:
                 print(f'{name} was requested by name but does not match the filters. Skipping it.')
             continue
@@ -557,16 +585,24 @@ def cli():
     parser.add_argument('--type', nargs='+', choices=TYPE_CHOICES, metavar='TYPE', dest='types',
                         help='Download only datasets of these types: '
                              f'{", ".join(TYPE_CHOICES)} (e.g. --type raw).')
+    for kind in ('download', 'unpacked'):
+        for bound, description in [('min', 'at least'), ('max', 'at most')]:
+            parser.add_argument(f'--{bound}-{kind}-mib', type=float, metavar='MIB',
+                                help=f'Keep datasets with a known {kind} size of {description} '
+                                     'this many MiB per dataset.')
     parser.add_argument('--list', action='store_true',
-                        help='List the dataset names in the config, with their labels and '
-                             'labeling level, and exit, downloading nothing. Honours --labels, '
-                             '--labeling-level and --type.')
+                        help='List datasets matching the filters without downloading anything.')
     parser.add_argument('--json', action='store_true', help='Print --list as a JSON array.')
     args = parser.parse_args()
     if args.json and not args.list:
         parser.error('--json requires --list')
+    try:
+        ranges = _size_ranges(args.min_download_mib, args.max_download_mib,
+                              args.min_unpacked_mib, args.max_unpacked_mib)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.list:
-        entries = list_datasets(args.labels, args.labeling_levels, args.types, args.config)
+        entries = _filtered_datasets(args.config, args.labels, args.labeling_levels, args.types, ranges)
         if args.datasets:
             entries = [d for d in entries if d['name'] in args.datasets]
         if args.json:
@@ -581,7 +617,7 @@ def cli():
                   f'level: {dataset_level or "-":<11}{state}'.rstrip())
         return
     main(args.location, args.config, args.datasets, args.labels, args.labeling_levels,
-         args.types)
+         args.types, ranges)
 
 if __name__ == '__main__':
     cli()

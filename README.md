@@ -8,20 +8,40 @@ This project aims to cover all labelled datasets for log anomaly detection and i
 
 We share several datasets with [Loghub](https://github.com/logpai/loghub), including BGL and HDFS. We also include datasets that Loghub doesn’t list, such as [LO2v2](DATASETS.md#lo2v2) and [Nezha](DATASETS.md#nezha). Loghub provides download links. With our command-line tool or Python API, you can select datasets by name, data type, label availability or labelling level.
 
-```
-pip install log-dataset-downloader
+## Install
 
-log-dataset-downloader --list                            # names, types and labels
-log-dataset-downloader --list --json --labels true       # metadata for scripts and agents
-log-dataset-downloader --datasets hdfs bgl               # only these
-log-dataset-downloader --datasets bgl --location ./data  # into ./data/bgl/
-log-dataset-downloader --list --labels true              # preview what a filter selects
-log-dataset-downloader --labels true                     # only fully labelled datasets
-log-dataset-downloader --labeling-level sequence         # only sequence-labelled ones
-log-dataset-downloader --type raw                        # only datasets with original log lines
-log-dataset-downloader --config my_datasets.yml          # your own list
-log-dataset-downloader                                   # default datasets, see Disk space first
+```bash
+pip install log-dataset-downloader
 ```
+
+## List datasets
+
+Use `--list` to preview datasets without downloading anything. You can combine filters.
+
+```bash
+log-dataset-downloader --list
+log-dataset-downloader --list --labels true
+log-dataset-downloader --list --labeling-level sequence
+log-dataset-downloader --list --type raw
+log-dataset-downloader --list --max-download-mib 100
+log-dataset-downloader --list --min-unpacked-mib 1024
+log-dataset-downloader --list --labels true --max-download-mib 100
+```
+
+## Download datasets
+
+Remove `--list` from a filter example to download matching datasets enabled by default. You can also request
+specific datasets by name.
+
+```bash
+log-dataset-downloader --labels true --max-download-mib 100
+log-dataset-downloader --datasets hdfs bgl
+log-dataset-downloader --datasets bgl --location ./data
+log-dataset-downloader --config my_datasets.yml
+```
+
+Running `log-dataset-downloader` without arguments downloads the default set.
+Check [disk space](#disk-space) first.
 
 Each dataset goes to `<destination>/<name>/` (default `~/Datasets`). Archives are deleted after
 unpacking. An existing dataset is not downloaded again.
@@ -38,7 +58,7 @@ download = ["log-dataset-downloader>=0.1"]
 ```python
 from log_dataset_downloader import download, list_datasets
 
-names = [d["name"] for d in list_datasets(labels=["true"])]
+names = [d["name"] for d in list_datasets(labels=["true"], max_download_mib=100)]
 paths = download(["hdfs", "bgl"], destination="~/Datasets")
 paths["hdfs"]  # Path to ~/Datasets/hdfs
 ```
@@ -56,6 +76,11 @@ For scripts and agents, `--list --json` returns the same dataset records as Pyth
 `list_datasets()`. Both include opt-in entries. Check `download` before selecting defaults
 and `requires` for extra tools or manual steps. The sizes `download_mib` and `unpacked_mib`
 are estimates in MiB. A `null` size means unknown.
+
+Use `--min-download-mib` and `--max-download-mib` for transfer size, or
+`--min-unpacked-mib` and `--max-unpacked-mib` for disk space. You can combine them.
+Limits include both endpoints and apply to each dataset separately. A size filter skips
+datasets with an unknown value for that size. These estimates do not enforce a total budget.
 
 ## Disk space
 

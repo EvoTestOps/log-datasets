@@ -177,6 +177,27 @@ class DownloadTest(unittest.TestCase):
         main(None, config, labels=["true"])
         self.assertEqual([p.name for p in self.out.iterdir()], ["yes"])
 
+    def test_size_limits_for_listing_and_download(self):
+        config = self.config(
+            self.entry("small", "a.log", download_mib=0.1, unpacked_mib=5),
+            self.entry("match", "a.log", download_mib=0.5, unpacked_mib=10),
+            self.entry("large", "a.log", download_mib=0.5, unpacked_mib=11),
+            self.entry("unknown", "a.log", download_mib=None, unpacked_mib=5),
+            self.entry("missing", "a.log", download_mib=0.5))
+        entries = list_datasets(config=config, min_download_mib=0.5, max_download_mib=0.5,
+                                min_unpacked_mib=5, max_unpacked_mib=10)
+        self.assertEqual([d["name"] for d in entries], ["match"])
+        self.assertEqual(len(list_datasets(config=config, max_unpacked_mib=5)), 2)
+        args = ["cli", "--config", str(config), "--min-download-mib", "0.5",
+                "--max-unpacked-mib", "10"]
+        with mock.patch.object(sys, "argv", args + ["--list", "--json"]):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                cli()
+        self.assertEqual(json.loads(out.getvalue()), entries)
+        with mock.patch.object(sys, "argv", args):
+            cli()
+        self.assertEqual(list(self.out.iterdir()), [self.out / "match"])
+
     def test_command_line(self):
         config = self.config(self.entry("one", "a.log"), self.entry("two", "a.log"))
         with mock.patch.object(sys, "argv", ["x", "--config", str(config), "--datasets", "two",
@@ -266,6 +287,16 @@ class RetryTest(unittest.TestCase):
 
 
 class PackagedListTest(unittest.TestCase):
+    def test_invalid_size_bounds(self):
+        for limit in (-1, float("inf"), float("nan")):
+            with self.assertRaises(ValueError):
+                list_datasets(max_download_mib=limit)
+        args = ["cli", "--min-unpacked-mib", "10", "--max-unpacked-mib", "5"]
+        with mock.patch.object(sys, "argv", args), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as error:
+                cli()
+            self.assertEqual(error.exception.code, 2)
+
     def test_json_list_filters_without_downloading(self):
         args = ["cli", "--list", "--json", "--datasets", "hdfs", "bgl", "--labeling-level", "sequence"]
         with mock.patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()) as out:
