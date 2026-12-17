@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "log-dataset-downloader"
+version = "0.1.0"
+description = "Download public log anomaly detection datasets by name"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Mika Mäntylä", email = "mika.mantyla@helsinki.fi"},
+    {name = "Jesse Nyyssölä", email = "jesse.nyyssola@helsinki.fi"},
+    {name = "Chanh Nguyen"},
+]
+requires-python = ">=3.10"
+dependencies = [
+    "requests>=2.32",
+    "tqdm>=4.66",
+    "GitPython>=3.1.41",
+    "py7zr>=0.21",
+    "pyyaml>=6.0.1",
+]
+
+[project.scripts]
+log-dataset-downloader = "log_dataset_downloader.download_data:cli"
+
+[tool.setuptools]
+packages = ["log_dataset_downloader"]
+
+[tool.setuptools.package-data]
+log_dataset_downloader = ["datasets.yml", "datasets.bib"]

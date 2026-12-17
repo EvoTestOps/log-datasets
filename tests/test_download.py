@@ -1,0 +1,174 @@
+import contextlib
+import functools
+import gzip
+import io
+import os
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import unittest
+import zipfile
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+import py7zr
+import yaml
+
+from log_dataset_downloader import DownloadError, download, list_datasets
+from log_dataset_downloader.download_data import cli, main
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class DownloadTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.served, self.out = self.root / "served", self.root / "out"
+        self.served.mkdir()
+
+        payload = self.root / "a.log"
+        payload.write_text("hello\n")
+        with zipfile.ZipFile(self.served / "z.zip", "w") as f:
+            f.write(payload, "a.log")
+        with tarfile.open(self.served / "t.tar.gz", "w:gz") as f:
+            f.add(payload, "a.log")
+        with py7zr.SevenZipFile(self.served / "s.7z", "w") as f:
+            f.write(payload, "a.log")
+        (self.served / "a.gz").write_bytes(gzip.compress(b"hello\n"))
+        (self.served / "a.log").write_text("hello\n")
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0),
+                                     functools.partial(Handler, directory=self.served))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f"http://127.0.0.1:{server.server_port}/"
+
+        for redirect in (contextlib.redirect_stdout(io.StringIO()),
+                         contextlib.redirect_stderr(io.StringIO())):
+            redirect.__enter__()
+            self.addCleanup(redirect.__exit__, None, None, None)
+
+    def config(self, *entries, **settings):
+        path = self.root / "config.yml"
+        path.write_text(yaml.safe_dump({"root_folder": str(self.out), "datasets": list(entries),
+                                        **settings}))
+        return path
+
+    def entry(self, name, *files, **fields):
+        return {"name": name, "urls": [self.url + f for f in files], **fields}
+
+    def test_every_archive_type_is_unpacked_and_removed(self):
+        files = ["z.zip?download=1", "t.tar.gz", "s.7z", "a.gz", "a.log"]
+        names = [f"d{i}" for i in range(len(files))]
+        config = self.config(*(self.entry(n, f) for n, f in zip(names, files)))
+        paths = download(names, config=config)
+        for name in names:
+            self.assertEqual(paths[name], self.out / name)
+            self.assertEqual([p.name for p in paths[name].iterdir()], ["a.log"])
+            self.assertEqual((paths[name] / "a.log").read_text(), "hello\n")
+
+    def test_only_named_datasets_go_to_the_destination(self):
+        config = self.config(self.entry("one", "a.log", download=False), self.entry("two", "a.log"))
+        download("one", destination=self.root / "other", config=config)
+        self.assertEqual([p.name for p in (self.root / "other").iterdir()], ["one"])
+        self.assertFalse(self.out.exists())
+
+    def test_unknown_name(self):
+        config = self.config(self.entry("one", "a.log"))
+        with self.assertRaisesRegex(ValueError, "nope"):
+            download(["one", "nope"], config=config)
+        with self.assertRaisesRegex(SystemExit, "nope"):
+            main(None, config, ["nope"])
+        self.assertFalse(self.out.exists())
+
+    def test_failure_leaves_nothing_and_is_retried(self):
+        config = self.config(self.entry("bad", "a.log", "late.log"), self.entry("good", "a.log"))
+        with self.assertRaisesRegex(DownloadError, "bad"):
+            download(["bad", "good"], config=config)
+        self.assertEqual([p.name for p in self.out.iterdir()], ["good"])
+        with self.assertRaises(SystemExit) as raised:
+            main(None, config)
+        self.assertNotIn(raised.exception.code, (0, None))
+
+        (self.served / "late.log").write_text("now here\n")
+        path = download(["bad"], config=config)["bad"]
+        self.assertEqual(sorted(p.name for p in path.iterdir()), ["a.log", "late.log"])
+
+    def test_corrupt_archive_fails(self):
+        (self.served / "broken.zip").write_text("not a zip")
+        with self.assertRaises(DownloadError):
+            download(["x"], config=self.config(self.entry("x", "broken.zip")))
+        self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_existing_dataset_is_kept_but_empty_folder_is_not(self):
+        config = self.config(self.entry("full", "a.log"), self.entry("empty", "a.log"))
+        (self.out / "full").mkdir(parents=True)
+        (self.out / "full" / "mine").touch()
+        (self.out / "empty").mkdir()
+        paths = download(["full", "empty"], config=config)
+        self.assertEqual([p.name for p in paths["full"].iterdir()], ["mine"])
+        self.assertEqual([p.name for p in paths["empty"].iterdir()], ["a.log"])
+
+    def test_local_archive(self):
+        archive = self.served / "z.zip"
+        here = {"name": "here", "local_archive": str(archive)}
+        missing = {"name": "missing", "local_archive": str(self.root / "no.zip")}
+        config = self.config(here, missing)
+        main(None, config)
+        self.assertEqual([p.name for p in self.out.iterdir()], ["here"])
+        self.assertTrue(archive.exists())
+        with self.assertRaisesRegex(DownloadError, "by hand"):
+            download(["missing"], config=config)
+
+    def test_local_copy_folder(self):
+        master = self.root / "master"
+        (master / "one").mkdir(parents=True)
+        (master / "one" / "copied").touch()
+        config = self.config(self.entry("one", "missing.log"), local_copy_folder=str(master))
+        main(None, config)
+        self.assertEqual([p.name for p in (self.out / "one").iterdir()], ["copied"])
+
+    def test_main_honours_flags_and_filters(self):
+        config = self.config(self.entry("off", "a.log", download=False, labels=True),
+                             self.entry("yes", "a.log", labels=True),
+                             self.entry("no", "a.log", labels=False))
+        main(None, config, labels=["true"])
+        self.assertEqual([p.name for p in self.out.iterdir()], ["yes"])
+
+    def test_command_line(self):
+        config = self.config(self.entry("one", "a.log"), self.entry("two", "a.log"))
+        with mock.patch.object(sys, "argv", ["x", "--config", str(config), "--datasets", "two",
+                                             "--location", str(self.root / "cli")]):
+            cli()
+        self.assertEqual([p.name for p in (self.root / "cli").iterdir()], ["two"])
+
+
+class PackagedListTest(unittest.TestCase):
+    def test_entries_are_complete(self):
+        entries = list_datasets()
+        names = [d["name"] for d in entries]
+        self.assertEqual(len(names), len(set(names)))
+        for d in entries:
+            self.assertTrue(d.get("url") or d.get("urls") or d.get("local_archive"), d["name"])
+
+    def test_filters(self):
+        names = [d["name"] for d in list_datasets(labels=["true"], labeling_levels=["line"])]
+        self.assertIn("bgl", names)
+        self.assertNotIn("hdfs", names)
+
+    def test_import_works_without_git_program(self):
+        subprocess.run([sys.executable, "-c", "import log_dataset_downloader"], check=True,
+                       env={**os.environ, "PATH": ""})
+
+
+if __name__ == "__main__":
+    unittest.main()
