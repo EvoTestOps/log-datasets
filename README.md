@@ -106,6 +106,14 @@ start and stop a temporary server that only accepts connections from your comput
 The installation test builds the package and installs it in a temporary Python environment.
 It requires `uv` and may need internet access to fetch dependencies.
 
+To test the real downloads, run [`full_download.py`](tests/full_download.py). It downloads each
+enabled dataset, checks its file count, size and (where known) line count, and deletes it before
+the next one. It downloads about 9 GB, can take hours and needs up to 40 GB of free disk space:
+
+```
+uv run python tests/full_download.py --location ~/some_folder
+```
+
 ## TODO
 
 - [ ] Measure the download and unpacked sizes of `logevol` and update the [disk space](#disk-space) table and totals.
