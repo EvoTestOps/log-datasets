@@ -223,4 +223,4 @@ pickle files containing log messages and templates.
 Run `log-datasets --datasets logevol --location ./data` to download it on its own.
 SharePoint calls the archive `Logevol.zip`, but it is a gzip-compressed tar archive. The
 downloader saves it under the SharePoint token in `./data/logevol/`. Extract it manually
-with `tar -xzf <filename>` from that directory.
+with `tar -xzf <filename>` from that directory. The archive is 56 MB and unpacks to 392 MB.

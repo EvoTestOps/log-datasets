@@ -370,8 +370,8 @@ datasets:
     type: parsed-all  # per block: Content (message only, no header/timestamp) + templates, in pickles
     labels: true
     labeling_level: sequence  # 0/1 label per Spark block / Hadoop session; Hadoop also has rca_label
-    download_mib: null
-    unpacked_mib: null
+    download_mib: 56.0
+    unpacked_mib: 392.0
     line_summary: "not counted"
     requires: [manual_extraction]
     label_source: "Session pickle files"

@@ -45,7 +45,7 @@ def table():
         if "manual_download" in requirements:
             download += ", by hand"
         if "manual_extraction" in requirements:
-            unpacked = "manual extraction"
+            unpacked += ", by hand"
         if not entry["download"]:
             download += " (opt-in)"
         fields = [link, str(entry["labels"]).lower(), entry["type"].split("-")[0],

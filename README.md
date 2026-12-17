@@ -84,9 +84,9 @@ datasets with an unknown value for that size. These estimates do not enforce a t
 
 ## Disk space
 
-The measured datasets enabled by default total **~150 GB unpacked** and **~8.7 GB to download**. Liberty, Spirit
+The datasets enabled by default total **~150 GB unpacked** and **~8.7 GB to download**. Liberty, Spirit
 and Thunderbird account for 97 GB of the unpacked total and lo2v1 and lo2v2 for another 31 GB — set
-`download: false` on those five and the rest fits in 21 GB, 8.9 GB of it openstack-seq-labels-19.
+`download: false` on those five and the rest fits in 22 GB, 8.9 GB of it openstack-seq-labels-19.
 
 The default `lo2v2` download is a subset. To download the full archive, run
 `log-datasets --datasets lo2v2-full`.
@@ -113,8 +113,8 @@ This table is generated from [`datasets.yml`](log_datasets/datasets.yml). To upd
 | [lo2v2-full](DATASETS.md#lo2v2-full) | true | raw | 61 GB (opt-in) | 640 GB | not counted |
 | [adfa](DATASETS.md#adfa) | true | parsed | 2.3 MB | 8.8 MB | 5,951 traces, 2,747,550 syscall ids |
 | [awsctd](DATASETS.md#awsctd) | true | parsed | 9.7 MB | 559 MB | 592,505 traces, 174,847,810 syscall ids |
+| [logevol](DATASETS.md#logevol) | true | parsed | 56 MB | 392 MB, by hand | not counted |
 | [openstack-line-labels-22](DATASETS.md#openstack-line-labels-22) | true | parsed | 78 MB | 78 MB | 217,534 rows + 1 header |
-| [logevol](DATASETS.md#logevol) | true | parsed | unmeasured | manual extraction | not counted |
 | [loghub_sample_csv](DATASETS.md#loghub_sample_csv) | partial | parsed | 6.1 MB | 6.1 MB | 32,000 rows + 16 headers |
 | [security_datasets](DATASETS.md#security_datasets) | false | raw | 13 KB | 180 KB | 118 |
 | [syslog](DATASETS.md#syslog) | false | raw | 6 MB | 88 MB | 797,996 |
@@ -174,10 +174,6 @@ the next one. It downloads about 9 GB, can take hours and needs up to 40 GB of f
 ```
 uv run python tests/full_download.py --location ~/some_folder
 ```
-
-## TODO
-
-- [ ] Measure the download and unpacked sizes of `logevol` and update the [disk space](#disk-space) table and totals.
 
 ## History
 Split out of [LogLead](https://github.com/EvoTestOps/LogLead), which has the earlier commit history.
