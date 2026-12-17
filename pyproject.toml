@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "log-datasets"
-version = "0.1.0"
+version = "0.1.1"
 description = "Download public log anomaly detection datasets by name"
 readme = "README.md"
 license = "MIT"
@@ -22,6 +22,10 @@ dependencies = [
     "py7zr>=0.21",
     "pyyaml>=6.0.1",
 ]
+
+[project.urls]
+Repository = "https://github.com/EvoTestOps/log-datasets"
+Issues = "https://github.com/EvoTestOps/log-datasets/issues"
 
 [project.scripts]
 log-datasets = "log_datasets.download_data:cli"

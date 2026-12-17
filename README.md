@@ -1,12 +1,12 @@
 # log-datasets
 This repository has two purposes:
 
-1. To maintain a list of public, labelled log anomaly datasets in [`datasets.yml`](log_datasets/datasets.yml) and credit their authors in [`datasets.bib`](log_datasets/datasets.bib).
+1. To maintain a list of public, labelled log anomaly datasets in [`datasets.yml`](https://github.com/EvoTestOps/log-datasets/blob/main/log_datasets/datasets.yml) and credit their authors in [`datasets.bib`](https://github.com/EvoTestOps/log-datasets/blob/main/log_datasets/datasets.bib).
 2. To provide a downloader for all those datasets.
 
 This project aims to cover all labelled datasets for log anomaly detection and includes some unlabelled datasets for testing different log formats.
 
-We share several datasets with [Loghub](https://github.com/logpai/loghub), including BGL and HDFS. We also include datasets that Loghub doesn’t list, such as [LO2v2](DATASETS.md#lo2v2) and [Nezha](DATASETS.md#nezha). Loghub provides download links. With our command-line tool or Python API, you can select datasets by name, data type, label availability or labelling level.
+We share several datasets with [Loghub](https://github.com/logpai/loghub), including BGL and HDFS. We also include datasets that Loghub doesn’t list, such as [LO2v2](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#lo2v2) and [Nezha](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#nezha). Loghub provides download links. With our command-line tool or Python API, you can select datasets by name, data type, label availability or labelling level.
 
 ## Install
 
@@ -78,7 +78,7 @@ tried up to three more times, after 1, 2 and 5 minutes.
 
 ## The dataset list
 
-See [Dataset descriptions](DATASETS.md) for details about each dataset.
+See [Dataset descriptions](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md) for details about each dataset.
 
 For scripts and agents, `--list --json` returns the same dataset records as Python’s
 `list_datasets()`. Both include opt-in entries. Check `download` before selecting defaults
@@ -102,35 +102,35 @@ The default `lo2v2` download is a subset. To download the full archive, run
 Sizes are approximate and use binary units (MB = MiB, GB = GiB). Line counts are for the
 log files as downloaded.
 
-This table is generated from [`datasets.yml`](log_datasets/datasets.yml). To update it, edit the YAML file and run `python scripts/update_readme.py`.
+This table is generated from [`datasets.yml`](https://github.com/EvoTestOps/log-datasets/blob/main/log_datasets/datasets.yml). To update it, edit the YAML file and run `python scripts/update_readme.py`.
 
 | Dataset | Labels | Data type | Download | Unpacked | Lines |
 |---|---|---|---|---|---|
-| [iot23](DATASETS.md#iot23) | true | raw | 2.8 MB | 2.8 MB | 23,145 connections + 9 header lines |
-| [hadoop](DATASETS.md#hadoop) | true | raw | 3.3 MB | 47 MB | 394,308 |
-| [bgl](DATASETS.md#bgl) | true | raw | 55 MB | 709 MB | 4,747,963 |
-| [ait_ads](DATASETS.md#ait_ads) | true | raw | 92 MB | 2.7 GB | 2,655,821 |
-| [hdfs](DATASETS.md#hdfs) | true | raw | 178 MB | 1.7 GB | 11,175,629 |
-| [nezha](DATASETS.md#nezha) | true | raw | 335 MB clone | 2.8 GB | 4,230,907 in the log files |
-| [liberty](DATASETS.md#liberty-spirit-thunderbird) | true | raw | 641 MB | 29.5 GB | 265,569,231 |
-| [openstack-seq-labels-19](DATASETS.md#openstack-seq-labels-19) | true | raw | 780 MB | 8.9 GB | 17,483,897 in the service and workload logs |
-| [spirit](DATASETS.md#liberty-spirit-thunderbird) | true | raw | 864 MB | 37.3 GB | 272,298,969 |
-| [lo2v1](DATASETS.md#lo2v1) | true | raw | 1 GB | 16.4 GB | not counted; 37,800 log files |
-| [thunderbird](DATASETS.md#liberty-spirit-thunderbird) | true | raw | 1.9 GB | 29.7 GB | 211,212,192 |
-| [lo2v2](DATASETS.md#lo2v2) | true | raw | 2.7 GB | 15 GB | 103,140,992 |
-| [lo2v2-full](DATASETS.md#lo2v2-full) | true | raw | 61 GB (opt-in) | 640 GB | not counted |
-| [adfa](DATASETS.md#adfa) | true | parsed | 2.3 MB | 8.8 MB | 5,951 traces, 2,747,550 syscall ids |
-| [awsctd](DATASETS.md#awsctd) | true | parsed | 9.7 MB | 559 MB | 592,505 traces, 174,847,810 syscall ids |
-| [logevol](DATASETS.md#logevol) | true | parsed | 56 MB | 392 MB, by hand | not counted |
-| [openstack-line-labels-22](DATASETS.md#openstack-line-labels-22) | true | parsed | 78 MB | 78 MB | 217,534 rows + 1 header |
-| [loghub_sample_csv](DATASETS.md#loghub_sample_csv) | partial | parsed | 6.1 MB | 6.1 MB | 32,000 rows + 16 headers |
-| [security_datasets](DATASETS.md#security_datasets) | false | raw | 13 KB | 180 KB | 118 |
-| [syslog](DATASETS.md#syslog) | false | raw | 6 MB | 88 MB | 797,996 |
-| [nginx_json](DATASETS.md#nginx_json) | false | raw | 12 MB | 12 MB | 51,462 |
-| [iis](DATASETS.md#iis) | false | raw | 16 MB | 16 MB | 55,826 requests + 12 directive lines |
-| [logfmt](DATASETS.md#logfmt) | false | raw | 22 MB | 22 MB | 56,100 |
-| [zeek](DATASETS.md#zeek) | false | raw | 44 MB | 215 MB | 1,474,104 records + 315 header lines |
-| [access_log](DATASETS.md#access_log) | false | raw | 267 MB, by hand | 3.3 GB | 10,365,152 |
+| [iot23](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#iot23) | true | raw | 2.8 MB | 2.8 MB | 23,145 connections + 9 header lines |
+| [hadoop](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#hadoop) | true | raw | 3.3 MB | 47 MB | 394,308 |
+| [bgl](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#bgl) | true | raw | 55 MB | 709 MB | 4,747,963 |
+| [ait_ads](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#ait_ads) | true | raw | 92 MB | 2.7 GB | 2,655,821 |
+| [hdfs](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#hdfs) | true | raw | 178 MB | 1.7 GB | 11,175,629 |
+| [nezha](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#nezha) | true | raw | 335 MB clone | 2.8 GB | 4,230,907 in the log files |
+| [liberty](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#liberty-spirit-thunderbird) | true | raw | 641 MB | 29.5 GB | 265,569,231 |
+| [openstack-seq-labels-19](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#openstack-seq-labels-19) | true | raw | 780 MB | 8.9 GB | 17,483,897 in the service and workload logs |
+| [spirit](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#liberty-spirit-thunderbird) | true | raw | 864 MB | 37.3 GB | 272,298,969 |
+| [lo2v1](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#lo2v1) | true | raw | 1 GB | 16.4 GB | not counted; 37,800 log files |
+| [thunderbird](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#liberty-spirit-thunderbird) | true | raw | 1.9 GB | 29.7 GB | 211,212,192 |
+| [lo2v2](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#lo2v2) | true | raw | 2.7 GB | 15 GB | 103,140,992 |
+| [lo2v2-full](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#lo2v2-full) | true | raw | 61 GB (opt-in) | 640 GB | not counted |
+| [adfa](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#adfa) | true | parsed | 2.3 MB | 8.8 MB | 5,951 traces, 2,747,550 syscall ids |
+| [awsctd](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#awsctd) | true | parsed | 9.7 MB | 559 MB | 592,505 traces, 174,847,810 syscall ids |
+| [logevol](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#logevol) | true | parsed | 56 MB | 392 MB, by hand | not counted |
+| [openstack-line-labels-22](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#openstack-line-labels-22) | true | parsed | 78 MB | 78 MB | 217,534 rows + 1 header |
+| [loghub_sample_csv](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#loghub_sample_csv) | partial | parsed | 6.1 MB | 6.1 MB | 32,000 rows + 16 headers |
+| [security_datasets](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#security_datasets) | false | raw | 13 KB | 180 KB | 118 |
+| [syslog](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#syslog) | false | raw | 6 MB | 88 MB | 797,996 |
+| [nginx_json](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#nginx_json) | false | raw | 12 MB | 12 MB | 51,462 |
+| [iis](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#iis) | false | raw | 16 MB | 16 MB | 55,826 requests + 12 directive lines |
+| [logfmt](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#logfmt) | false | raw | 22 MB | 22 MB | 56,100 |
+| [zeek](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#zeek) | false | raw | 44 MB | 215 MB | 1,474,104 records + 315 header lines |
+| [access_log](https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md#access_log) | false | raw | 267 MB, by hand | 3.3 GB | 10,365,152 |
 
 ### Download times
 
@@ -157,9 +157,9 @@ Everything from Zenodo (lo2v1, lo2v2, hdfs, ait_ads and bgl above) came at 1–2
 
 ## Contributing
 
-To add a dataset, follow the existing examples in [`datasets.yml`](log_datasets/datasets.yml)
-and [`datasets.bib`](log_datasets/datasets.bib). If the download needs special handling,
-follow the examples in [`download_data.py`](log_datasets/download_data.py).
+To add a dataset, follow the existing examples in [`datasets.yml`](https://github.com/EvoTestOps/log-datasets/blob/main/log_datasets/datasets.yml)
+and [`datasets.bib`](https://github.com/EvoTestOps/log-datasets/blob/main/log_datasets/datasets.bib). If the download needs special handling,
+follow the examples in [`download_data.py`](https://github.com/EvoTestOps/log-datasets/blob/main/log_datasets/download_data.py).
 
 Run `python scripts/update_readme.py` to refresh the dataset table after editing the catalogue.
 
@@ -175,7 +175,7 @@ start and stop a temporary server that only accepts connections from your comput
 The installation test builds the package and installs it in a temporary Python environment.
 It requires `uv` and may need internet access to fetch dependencies.
 
-To test the real downloads, run [`full_download.py`](tests/full_download.py). It downloads each
+To test the real downloads, run [`full_download.py`](https://github.com/EvoTestOps/log-datasets/blob/main/tests/full_download.py). It downloads each
 enabled dataset, checks its file count, size and (where known) line count, and deletes it before
 the next one. It downloads about 9 GB, can take hours and needs up to 40 GB of free disk space:
 

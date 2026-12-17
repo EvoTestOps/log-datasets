@@ -4,6 +4,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+# Absolute, because PyPI shows the README too and relative links do not work there.
+DESCRIPTIONS_URL = "https://github.com/EvoTestOps/log-datasets/blob/main/DATASETS.md"
 
 
 def size(mib):
@@ -36,7 +38,7 @@ def table():
     yield "|---|---|---|---|---|---|"
     for entry in sorted(entries, key=sort_key):
         name = entry["name"]
-        link = f"[{name}](DATASETS.md#{anchors[name]})"
+        link = f"[{name}]({DESCRIPTIONS_URL}#{anchors[name]})"
         download = size(entry["download_mib"])
         unpacked = size(entry["unpacked_mib"])
         requirements = entry.get("requires", [])
