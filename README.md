@@ -12,6 +12,7 @@ We share several datasets with [Loghub](https://github.com/logpai/loghub), inclu
 pip install log-dataset-downloader
 
 log-dataset-downloader --list                            # names, types and labels
+log-dataset-downloader --list --json --labels true       # metadata for scripts and agents
 log-dataset-downloader --datasets hdfs bgl               # only these
 log-dataset-downloader --datasets bgl --location ./data  # into ./data/bgl/
 log-dataset-downloader --list --labels true              # preview what a filter selects
@@ -51,6 +52,11 @@ tried up to three more times, after 1, 2 and 5 minutes.
 
 See [Dataset descriptions](DATASETS.md) for details about each dataset.
 
+For scripts and agents, `--list --json` returns the same dataset records as Python’s
+`list_datasets()`. Both include opt-in entries. Check `download` before selecting defaults
+and `requires` for extra tools or manual steps. The sizes `download_mib` and `unpacked_mib`
+are estimates in MiB. A `null` size means unknown.
+
 ## Disk space
 
 The measured datasets enabled by default total **~150 GB unpacked** and **~8.7 GB to download**. Liberty, Spirit
@@ -60,8 +66,10 @@ and Thunderbird account for 97 GB of the unpacked total and lo2v1 and lo2v2 for 
 The default `lo2v2` download is a subset. To download the full archive, run
 `log-dataset-downloader --datasets lo2v2-full`.
 
-Sizes are binary units (MB = MiB, GB = GiB), measured on disk after unpacking; download sizes are
-the servers' `Content-Length`. Line counts are of the log files as downloaded.
+Sizes are approximate and use binary units (MB = MiB, GB = GiB). Line counts are for the
+log files as downloaded.
+
+This table is generated from [`datasets.yml`](log_dataset_downloader/datasets.yml). To update it, edit the YAML file and run `python scripts/update_readme.py`.
 
 | Dataset | Labels | Data type | Download | Unpacked | Lines |
 |---|---|---|---|---|---|
@@ -74,17 +82,17 @@ the servers' `Content-Length`. Line counts are of the log files as downloaded.
 | [liberty](DATASETS.md#liberty-spirit-thunderbird) | true | raw | 641 MB | 29.5 GB | 265,569,231 |
 | [openstack-seq-labels-19](DATASETS.md#openstack-seq-labels-19) | true | raw | 780 MB | 8.9 GB | 17,483,897 in the service and workload logs |
 | [spirit](DATASETS.md#liberty-spirit-thunderbird) | true | raw | 864 MB | 37.3 GB | 272,298,969 |
-| [lo2v1](DATASETS.md#lo2v1) | true | raw | 1.0 GB | 16.4 GB | not counted; 37,800 log files |
+| [lo2v1](DATASETS.md#lo2v1) | true | raw | 1 GB | 16.4 GB | not counted; 37,800 log files |
 | [thunderbird](DATASETS.md#liberty-spirit-thunderbird) | true | raw | 1.9 GB | 29.7 GB | 211,212,192 |
 | [lo2v2](DATASETS.md#lo2v2) | true | raw | 2.7 GB | 15 GB | 103,140,992 |
-| [lo2v2-full](DATASETS.md#lo2v2-full) | true | raw | 61 GB (opt-in) | ~640 GB | not counted |
+| [lo2v2-full](DATASETS.md#lo2v2-full) | true | raw | 61 GB (opt-in) | 640 GB | not counted |
 | [adfa](DATASETS.md#adfa) | true | parsed | 2.3 MB | 8.8 MB | 5,951 traces, 2,747,550 syscall ids |
 | [awsctd](DATASETS.md#awsctd) | true | parsed | 9.7 MB | 559 MB | 592,505 traces, 174,847,810 syscall ids |
 | [openstack-line-labels-22](DATASETS.md#openstack-line-labels-22) | true | parsed | 78 MB | 78 MB | 217,534 rows + 1 header |
 | [logevol](DATASETS.md#logevol) | true | parsed | unmeasured | manual extraction | not counted |
 | [loghub_sample_csv](DATASETS.md#loghub_sample_csv) | partial | parsed | 6.1 MB | 6.1 MB | 32,000 rows + 16 headers |
 | [security_datasets](DATASETS.md#security_datasets) | false | raw | 13 KB | 180 KB | 118 |
-| [syslog](DATASETS.md#syslog) | false | raw | 6.0 MB | 88 MB | 797,996 |
+| [syslog](DATASETS.md#syslog) | false | raw | 6 MB | 88 MB | 797,996 |
 | [nginx_json](DATASETS.md#nginx_json) | false | raw | 12 MB | 12 MB | 51,462 |
 | [iis](DATASETS.md#iis) | false | raw | 16 MB | 16 MB | 55,826 requests + 12 directive lines |
 | [logfmt](DATASETS.md#logfmt) | false | raw | 22 MB | 22 MB | 56,100 |
@@ -96,6 +104,8 @@ the servers' `Content-Length`. Line counts are of the log files as downloaded.
 To add a dataset, follow the existing examples in [`datasets.yml`](log_dataset_downloader/datasets.yml)
 and [`datasets.bib`](log_dataset_downloader/datasets.bib). If the download needs special handling,
 follow the examples in [`download_data.py`](log_dataset_downloader/download_data.py).
+
+Run `python scripts/update_readme.py` to refresh the dataset table after editing the catalogue.
 
 ## Tests
 

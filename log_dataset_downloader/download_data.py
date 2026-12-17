@@ -1,3 +1,4 @@
+import json
 import os
 import requests
 import argparse
@@ -560,13 +561,19 @@ def cli():
                         help='List the dataset names in the config, with their labels and '
                              'labeling level, and exit, downloading nothing. Honours --labels, '
                              '--labeling-level and --type.')
+    parser.add_argument('--json', action='store_true', help='Print --list as a JSON array.')
     args = parser.parse_args()
+    if args.json and not args.list:
+        parser.error('--json requires --list')
     if args.list:
-        data = load_datasets(args.config)
+        entries = list_datasets(args.labels, args.labeling_levels, args.types, args.config)
+        if args.datasets:
+            entries = [d for d in entries if d['name'] in args.datasets]
+        if args.json:
+            print(json.dumps(entries, indent=2))
+            return
         print(f'Datasets in {args.config}:')
-        for dataset in data['datasets']:
-            if not matches_filters(dataset, args.labels, args.labeling_levels, args.types):
-                continue
+        for dataset in entries:
             dataset_labels, dataset_level = label_info(dataset)
             state = '' if dataset.get('download', True) else '  (download: false)'
             print(f'  {dataset["name"]:<24} type: {dataset.get("type") or "-":<24} '

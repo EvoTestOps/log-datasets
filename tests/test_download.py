@@ -2,6 +2,7 @@ import contextlib
 import functools
 import gzip
 import io
+import json
 import os
 import re
 import subprocess
@@ -265,6 +266,28 @@ class RetryTest(unittest.TestCase):
 
 
 class PackagedListTest(unittest.TestCase):
+    def test_json_list_filters_without_downloading(self):
+        args = ["cli", "--list", "--json", "--datasets", "hdfs", "bgl", "--labeling-level", "sequence"]
+        with mock.patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()) as out:
+            cli()
+        hdfs, = json.loads(out.getvalue())
+        self.assertEqual(hdfs["name"], "hdfs")
+        self.assertEqual(hdfs["label_source"], "preprocessed/anomaly_label.csv")
+
+    def test_json_requires_list(self):
+        with mock.patch.object(sys, "argv", ["cli", "--json"]), mock.patch(
+                "log_dataset_downloader.download_data.main") as fetch:
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                cli()
+            self.assertEqual(error.exception.code, 2)
+            fetch.assert_not_called()
+
+    def test_readme_table_matches_catalogue(self):
+        from scripts.update_readme import ROOT, table
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        start = text.index("| Dataset | Labels |")
+        self.assertEqual(text[start:text.index("\n\n", start)], "\n".join(table()))
+
     def test_entries_are_complete(self):
         entries = list_datasets()
         names = [d["name"] for d in entries]

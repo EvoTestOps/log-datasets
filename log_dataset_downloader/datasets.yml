@@ -12,7 +12,10 @@ root_folder: '~/Datasets'
 #                   case labelled as a whole) or time-window (labels are time intervals, which
 #                   cover many lines and map to neither); absent when there are no labels
 #   citation        BibTeX key or list of keys in datasets.bib for papers, dataset records or repositories
-# How to read a dataset (log file, labels file, format, ...) belongs in the projects that use it.
+#   download_mib, unpacked_mib  Approximate sizes in MiB, null if unknown
+#   line_summary    Counts and units for the README table
+#   requires        Extra tools or manual steps, absent if none
+#   label_source    Location of labels within the dataset, where known
 #
 # A config of your own with a different root_folder can set `local_copy_folder: '~/Datasets'` to copy
 # datasets already downloaded there instead of downloading them again.
@@ -22,107 +25,179 @@ datasets:
     type: raw
     labels: true
     labeling_level: line
+    download_mib: 55.0
+    unpacked_mib: 709.0
+    line_summary: "4,747,963"
+    label_source: "First field of each line (- for normal)"
     citation: oliner2007supercomputers
     url: https://zenodo.org/records/8196385/files/BGL.zip?download=1
     download: true
+
   - name: hadoop
     type: raw
     labels: true
     labeling_level: sequence
+    download_mib: 3.3
+    unpacked_mib: 47.0
+    line_summary: "394,308"
+    label_source: "abnormal_label.txt"
     citation: lin2016logclustering
     url: https://zenodo.org/records/8196385/files/Hadoop.zip?download=1
     download: true
+
   - name: hdfs
     type: raw
     labels: true
     labeling_level: sequence
+    download_mib: 178.0
+    unpacked_mib: 1740.8
+    line_summary: "11,175,629"
+    label_source: "preprocessed/anomaly_label.csv"
     citation: xu2009console
     url: https://zenodo.org/records/8196385/files/HDFS_v1.zip?download=1
     download: true
+
   - name: liberty
     type: raw
     labels: true
     labeling_level: line
+    download_mib: 641.0
+    unpacked_mib: 30208.0
+    line_summary: "265,569,231"
+    label_source: "First field of each line (- for normal)"
     citation: oliner2007supercomputers
     url: http://0b4af6cdc2f0c5998459-c0245c5c937c5dedcca3f1764ecc9b2f.r43.cf2.rackcdn.com/hpc4/liberty2.gz
     download: true
+
   - name: spirit
     type: raw
     labels: true
     labeling_level: line
+    download_mib: 864.0
+    unpacked_mib: 38195.2
+    line_summary: "272,298,969"
+    label_source: "First field of each line (- for normal)"
     citation: oliner2007supercomputers
     url: http://0b4af6cdc2f0c5998459-c0245c5c937c5dedcca3f1764ecc9b2f.r43.cf2.rackcdn.com/hpc4/spirit2.gz
     download: true
+
   - name: thunderbird
     type: raw
     labels: true
     labeling_level: line
+    download_mib: 1945.6
+    unpacked_mib: 30412.8
+    line_summary: "211,212,192"
+    label_source: "First field of each line (- for normal)"
     citation: oliner2007supercomputers
     url: http://0b4af6cdc2f0c5998459-c0245c5c937c5dedcca3f1764ecc9b2f.r43.cf2.rackcdn.com/hpc4/tbird2.gz
     download: true
+
   - name: nezha
     type: raw  # each container line kept whole in the Log column, pod/trace metadata alongside
     labels: true
     labeling_level: time-window  # fault list gives injection time + pod
+    download_mib: 335.0
+    unpacked_mib: 2867.2
+    line_summary: "4,230,907 in the log files"
+    requires: [git]
+    label_source: "<date>-fault_list.json"
     citation: yu2023nezha
     urls:
       - https://github.com/IntelligentDDS/Nezha/tree/main/construct_data/
       - https://github.com/IntelligentDDS/Nezha/tree/main/rca_data/
     download: true
+
   - name: adfa
     type: parsed-template-id-only  # integer syscall ids
     labels: true
     labeling_level: sequence
+    download_mib: 2.3
+    unpacked_mib: 8.8
+    line_summary: "5,951 traces, 2,747,550 syscall ids"
+    label_source: "Trace directory name"
     citation: creech2013adfa
     url: https://github.com/verazuo/a-labelled-version-of-the-ADFA-LD-dataset/raw/master/ADFA-LD.zip
     download: true
+
   - name: awsctd
     type: parsed-template-id-only  # integer syscall ids
     labels: true
     labeling_level: sequence
+    download_mib: 9.7
+    unpacked_mib: 559.0
+    line_summary: "592,505 traces, 174,847,810 syscall ids"
+    label_source: "Last field of each CSV row"
     citation: ceponis2018awsctd
     url: https://github.com/DjPasco/AWSCTD/raw/master/CSV.7z
     download: true
+
   - name: openstack-line-labels-22
     type: parsed-all  # Content + EventId/EventTemplate/ParameterList, date split from time
     labels: true
     labeling_level: line
+    download_mib: 78.0
+    unpacked_mib: 78.0
+    line_summary: "217,534 rows + 1 header"
+    label_source: "anom_label column"
     citation: [bogatinovski2022clog, cotroneo2019openstack]
     url: https://tubcloud.tu-berlin.de/s/wNTbFW5wfWxqpCH/download/OpenStack_data_original.csv
     download: true
+
   - name: openstack-seq-labels-19
     type: raw
     labels: true
     labeling_level: sequence  # yes/no failure per test round in nova.csv, cinder.csv, neutron.csv
+    download_mib: 780.0
+    unpacked_mib: 9113.6
+    line_summary: "17,483,897 in the service and workload logs"
+    label_source: "nova.csv, cinder.csv and neutron.csv"
     citation: cotroneo2019openstack
     # The trailing file name is only there so the download is saved as a .zip and unpacked;
     # figshare ignores it.
     url: https://ndownloader.figshare.com/files/22583342/Fault-Injection-Dataset.zip
     download: true
+
   - name: nginx_json
     type: raw
     labels: false
+    download_mib: 12.0
+    unpacked_mib: 12.0
+    line_summary: "51,462"
     citation: elasticNginxJson
     url: https://raw.githubusercontent.com/elastic/examples/master/Common%20Data%20Formats/nginx_json_logs/nginx_json_logs
     download: true
+
   - name: security_datasets
     type: raw
     labels: false
+    download_mib: 0.012695
+    unpacked_mib: 0.175781
+    line_summary: "118"
     citation: otrfSecurityDatasets
     url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/cmd_lsass_memory_dumpert_syscalls.zip
     download: true
+
   - name: ait_ads
     type: raw
     labels: true
     labeling_level: time-window  # labels.csv gives attack-phase start/end times
+    download_mib: 92.0
+    unpacked_mib: 2764.8
+    line_summary: "2,655,821"
+    label_source: "labels.csv"
     citation: landauer2024aitads
     urls:
       - https://zenodo.org/records/8263181/files/ait_ads.zip?download=1
       - https://zenodo.org/records/8263181/files/labels.csv?download=1
     download: true
+
   - name: logfmt
     type: raw
     labels: false
+    download_mib: 22.0
+    unpacked_mib: 22.0
+    line_summary: "56,100"
     citation: grafanaLokiLogfmt
     urls:
       - https://raw.githubusercontent.com/grafana/loki/main/pkg/pattern/drain/testdata/grafana-ruler.txt
@@ -130,26 +205,40 @@ datasets:
       - https://raw.githubusercontent.com/grafana/loki/main/pkg/pattern/drain/testdata/distributor-logfmt.txt
       - https://raw.githubusercontent.com/grafana/loki/main/pkg/pattern/drain/testdata/ingester-logfmt.txt
     download: true
+
   - name: syslog
     type: raw
     labels: false
+    download_mib: 6.0
+    unpacked_mib: 88.0
+    line_summary: "797,996"
     citation: zhu2023loghub
     urls:
       - https://zenodo.org/records/8196385/files/Linux.tar.gz?download=1
       - https://zenodo.org/records/8196385/files/Mac.tar.gz?download=1
       - https://zenodo.org/records/8196385/files/SSH.tar.gz?download=1
     download: true
+
   - name: access_log
     type: raw
     labels: false
+    download_mib: 267.0
+    unpacked_mib: 3379.2
+    line_summary: "10,365,152"
+    requires: [manual_download]
     citation: zaker2019weblogs
     local_archive: '~/kaggle/archive.zip'
     source_url: https://www.kaggle.com/datasets/eliasdabbas/web-server-access-logs
     download: true
+
   - name: loghub_sample_csv
     type: parsed-all  # Content + EventId/EventTemplate, header fields as columns
     labels: partial  # only the BGL and Thunderbird files carry a Label column
     labeling_level: line
+    download_mib: 6.1
+    unpacked_mib: 6.1
+    line_summary: "32,000 rows + 16 headers"
+    label_source: "Label column in BGL and Thunderbird only"
     citation: [zhu2019logparsing, zhu2023loghub]
     urls:
       - https://raw.githubusercontent.com/logpai/loghub/master/Android/Android_2k.log_structured.csv
@@ -169,9 +258,13 @@ datasets:
       - https://raw.githubusercontent.com/logpai/loghub/master/Windows/Windows_2k.log_structured.csv
       - https://raw.githubusercontent.com/logpai/loghub/master/Zookeeper/Zookeeper_2k.log_structured.csv
     download: true
+
   - name: zeek
     type: raw
     labels: false
+    download_mib: 44.0
+    unpacked_mib: 215.0
+    line_summary: "1,474,104 records + 315 header lines"
     citation: brimZeekDefault
     urls:
       - https://raw.githubusercontent.com/brimdata/zed-sample-data/main/zeek-default/analyzer.log.gz
@@ -210,48 +303,78 @@ datasets:
       - https://raw.githubusercontent.com/brimdata/zed-sample-data/main/zeek-default/weird.log.gz
       - https://raw.githubusercontent.com/brimdata/zed-sample-data/main/zeek-default/x509.log.gz
     download: true
+
   - name: iot23
     type: raw
     labels: true
     labeling_level: line
+    download_mib: 2.8
+    unpacked_mib: 2.8
+    line_summary: "23,145 connections + 9 header lines"
+    label_source: "label and det_label columns"
     citation: garcia2020iot23
     url: https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-34-1/bro/conn.log.labeled
     download: true
+
   - name: iis
     type: raw
     labels: false
+    download_mib: 16.0
+    unpacked_mib: 16.0
+    line_summary: "55,826 requests + 12 directive lines"
     citation: splunkAttackDataIis
     urls:
       - https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/suspicious_behaviour/exchange_2016_iis/exchange_2016_iis.log
       - https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1505.003/wsus-iis.log
       - https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1190/pswa/iis_pswaaccess.log
     download: true
+
   - name: lo2v2
     type: raw
     labels: true
     labeling_level: sequence
+    download_mib: 2764.8
+    unpacked_mib: 15360.0
+    line_summary: "103,140,992"
+    label_source: "Test folder name"
     citation: bakhtin2026lo2v2
     url: https://zenodo.org/records/18937117/files/light-oauth2-logs.zip?download=1
     download: true
+
   - name: lo2v2-full
     type: raw
     labels: true
     labeling_level: sequence
+    download_mib: 62464.0
+    unpacked_mib: 655360.0
+    line_summary: "not counted"
+    label_source: "Test folder name"
     citation: bakhtin2026lo2v2
     url: https://zenodo.org/records/18937117/files/LO2v2.zip?download=1
     download: false
+
   - name: lo2v1
     type: raw
     labels: true
     labeling_level: sequence
+    download_mib: 1024.0
+    unpacked_mib: 16793.6
+    line_summary: "not counted; 37,800 log files"
+    label_source: "Test folder name"
     citation: bakhtin2025lo2
     # lo2-sample.zip, not the 43 GiB lo2-data.zip (~450 GB unpacked) of all 1,740 runs.
     url: https://zenodo.org/records/14938118/files/lo2-sample.zip?download=1
     download: true
+
   - name: logevol
     type: parsed-all  # per block: Content (message only, no header/timestamp) + templates, in pickles
     labels: true
     labeling_level: sequence  # 0/1 label per Spark block / Hadoop session; Hadoop also has rca_label
+    download_mib: null
+    unpacked_mib: null
+    line_summary: "not counted"
+    requires: [manual_extraction]
+    label_source: "Session pickle files"
     citation: huo2023evlog
     # Spark 2.4.0/3.0.3 and Hadoop 2.10.2/3.3.3 under HiBench workloads with injected faults, each
     # pre-split into session_{train,valid,test}.pkl. Served as Logevol.zip but it is a .tar.gz.
