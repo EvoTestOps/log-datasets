@@ -103,6 +103,34 @@ class DownloadTest(unittest.TestCase):
         path = download(["bad"], config=config)["bad"]
         self.assertEqual(sorted(p.name for p in path.iterdir()), ["a.log", "late.log"])
 
+    def test_keyboard_interrupt_cleans_up_download_and_allows_retry(self):
+        config = self.config(self.entry("one", "a.log"))
+
+        def interrupted_chunks(chunk_size):
+            yield b"hel"
+            raise KeyboardInterrupt
+
+        with mock.patch("requests.Response.iter_content", side_effect=interrupted_chunks):
+            with self.assertRaises(KeyboardInterrupt):
+                download("one", config=config)
+
+        self.assertFalse((self.out / "one").exists())
+        self.assertFalse((self.out / ".one.partial").exists())
+        path = download("one", config=config)["one"]
+        self.assertEqual((path / "a.log").read_text(), "hello\n")
+
+    def test_abandoned_partial_folder_is_replaced(self):
+        config = self.config(self.entry("one", "a.log"))
+        partial = self.out / ".one.partial"
+        partial.mkdir(parents=True)
+        (partial / "a.log").write_text("hel")
+        (partial / "stale.log").touch()
+
+        path = download("one", config=config)["one"]
+        self.assertFalse(partial.exists())
+        self.assertEqual(list(path.iterdir()), [path / "a.log"])
+        self.assertEqual((path / "a.log").read_text(), "hello\n")
+
     def test_corrupt_archive_fails(self):
         (self.served / "broken.zip").write_text("not a zip")
         with self.assertRaises(DownloadError):
