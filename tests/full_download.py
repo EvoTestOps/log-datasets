@@ -2,6 +2,8 @@
 
 Not part of the unit tests: it fetches ~9 GB and can take hours. Each dataset goes to a new
 temporary folder in the first --location with enough free space, and only that folder is deleted.
+Nothing is retried, and after a failed download no more requests go to that host in this run, in
+case it is blocking or limiting us.
 
     uv run python tests/full_download.py --location ~/ /mnt/c/Users/me/
     uv run python tests/full_download.py --location ~/ --datasets logevol bgl
@@ -9,12 +11,14 @@ temporary folder in the first --location with enough free space, and only that f
 """
 import argparse
 import csv
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from log_dataset_downloader import list_datasets
 
@@ -88,18 +92,67 @@ def pick_location(name, locations):
     return next((loc for loc in locations if shutil.disk_usage(loc).free >= need), None)
 
 
-def download_and_check(name, locations):
+def hosts_of(dataset):
+    if dataset.get('local_archive'):
+        return set()
+    return {urlsplit(url).hostname for url in dataset.get('urls') or [dataset['url']]}
+
+
+def run_downloader(name, folder):
+    """Run the command users run, showing its output live. Return its exit code and output."""
+    command = [sys.executable, '-u', '-m', 'log_dataset_downloader.download_data',
+               '--datasets', name, '--location', folder]
+    output = b''
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        try:
+            while chunk := process.stdout.read1(65536):
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+                output = (output + chunk)[-20_000:]  # progress bars are long, the error is last
+        except BaseException:
+            process.kill()
+            raise
+    return process.returncode, output.decode('utf-8', 'replace')
+
+
+def explain_failure(name, output, hosts):
+    """Say in plain words why a download failed, followed by the downloader's own message."""
+    error = output.rpartition(f'Failed to download {name}: ')[2]
+    error = ' '.join(error.partition('Failed to download 1 dataset(s)')[0].split())[-300:]
+    host = ', '.join(sorted(hosts)) or 'the local archive'
+    # "403 Client Error" comes from requests, "returned error: 403" from git.
+    status = re.search(r'\b(\d{3}) (?:Client|Server) Error|returned error: (\d{3})', error)
+    status = int(status[1] or status[2]) if status else None
+    if status in (403, 429):
+        reason = f'possibly blocked or rate limited by {host}'
+    elif status in (404, 410):
+        reason = f'file no longer at this address on {host}'
+    elif (status and status >= 500) or re.search(
+            r'timed out|Max retries|Connection|IncompleteRead|is incomplete|resolve host',
+            error, re.IGNORECASE):
+        reason = f'{host} not available or the connection failed'
+    elif re.search(r'not a zip file|not a gzip|not a 7z|could not be opened', error, re.IGNORECASE):
+        reason = f'{host} sent something other than the archive, possibly an error or block page'
+    else:
+        reason = 'download or unpacking failed'
+    return f'{reason} ({error})'
+
+
+def download_and_check(name, locations, hosts, failed_hosts):
+    if avoid := hosts & failed_hosts:
+        return 'SKIP', f'an earlier download from {", ".join(sorted(avoid))} failed'
     location = pick_location(name, locations)
     if location is None:
         return 'SKIP', 'not enough free space in any location'
     with tempfile.TemporaryDirectory(prefix='log-dataset-test-', dir=location) as temp:
         print(f'Using {temp}', flush=True)
-        # A separate process, so this tests the command users run.
-        result = subprocess.run([sys.executable, '-m', 'log_dataset_downloader.download_data',
-                                 '--datasets', name, '--location', temp])
-        if result.returncode != 0:
-            return 'FAIL', f'downloader exited with {result.returncode}, see its output above'
+        returncode, output = run_downloader(name, temp)
+        if returncode != 0:
+            failed_hosts |= hosts
+            return 'FAIL', explain_failure(name, output, hosts)
         problems = check(name, Path(temp) / name)
+        if any(problem.endswith('is a web page') for problem in problems):
+            failed_hosts |= hosts
     return ('FAIL', '; '.join(problems)) if problems else ('PASS', '')
 
 
@@ -125,7 +178,7 @@ def main():
     args = parser.parse_args()
 
     # Datasets with download: false are never fetched: lo2v2-full alone unpacks to ~640 GB.
-    enabled = [d['name'] for d in list_datasets() if d.get('download', True)]
+    enabled = {d['name']: d for d in list_datasets() if d.get('download', True)}
     if missing := set(enabled) - set(EXPECTED):
         parser.error(f'add expected values to EXPECTED for: {", ".join(sorted(missing))}')
     if unknown := set(args.datasets or []) - set(enabled):
@@ -136,7 +189,7 @@ def main():
 
     # Smallest first, so that most problems show up early.
     names = sorted(args.datasets or enabled, key=lambda n: EXPECTED[n][0] + EXPECTED[n][2])
-    results = []
+    results, failed_hosts = [], set()
     try:
         for i, name in enumerate(names, 1):
             print(f'\n=== {i}/{len(names)} {name}', flush=True)
@@ -146,7 +199,8 @@ def main():
                     status, detail = check_existing(name, args.check_existing.expanduser())
                 else:
                     status, detail = download_and_check(
-                        name, [loc.expanduser() for loc in args.location])
+                        name, [loc.expanduser() for loc in args.location],
+                        hosts_of(enabled[name]), failed_hosts)
             except OSError as e:
                 status, detail = 'FAIL', str(e)
             seconds = round(time.monotonic() - start)
