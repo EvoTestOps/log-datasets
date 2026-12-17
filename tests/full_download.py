@@ -2,8 +2,8 @@
 
 Not part of the unit tests: it fetches ~9 GB and can take hours. Each dataset goes to a new
 temporary folder in the first --location with enough free space, and only that folder is deleted.
-Nothing is retried, and after a failed download no more requests go to that host in this run, in
-case it is blocking or limiting us.
+The downloader itself retries temporary server problems. Once it gives up on a dataset, no more
+requests go to that host in this run, in case it is blocking or limiting us.
 
     uv run python tests/full_download.py --location ~/ /mnt/c/Users/me/
     uv run python tests/full_download.py --location ~/ --datasets logevol bgl

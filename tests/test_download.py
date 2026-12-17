@@ -16,9 +16,10 @@ from pathlib import Path
 from unittest import mock
 
 import py7zr
+import requests
 import yaml
 
-from log_dataset_downloader import DownloadError, download, list_datasets
+from log_dataset_downloader import DownloadError, download, download_data, list_datasets
 from log_dataset_downloader.download_data import (
     DEFAULT_CONFIG, LABELING_LEVEL_CHOICES, LABELS_CHOICES, TYPE_CHOICES, cli, main,
 )
@@ -181,6 +182,86 @@ class DownloadTest(unittest.TestCase):
                                              "--location", str(self.root / "cli")]):
             cli()
         self.assertEqual([p.name for p in (self.root / "cli").iterdir()], ["two"])
+
+
+class RetryTest(unittest.TestCase):
+    """Server problems, with the waits between attempts skipped."""
+
+    def setUp(self):
+        test = self
+        self.answers, self.agents = [], []  # what the server does next, and who asked
+
+        class Scripted(Handler):
+            def do_GET(self):
+                test.agents.append(self.headers["User-Agent"])
+                answer = test.answers.pop(0)
+                if answer == "silent":
+                    test.done.wait(5)
+                    return
+                status = 200 if answer in ("ok", "stalls") else answer
+                body = b"hello\n"
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body[:2] if answer == "stalls" else body)
+                if answer == "stalls":
+                    self.wfile.flush()
+                    test.done.wait(5)
+
+        self.done = threading.Event()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Scripted)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(self.done.set)
+        self.url = f"http://127.0.0.1:{server.server_port}/a.log"
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.out = temp.name
+        patcher = mock.patch.object(download_data.time, "sleep")
+        self.sleep = patcher.start()
+        self.addCleanup(patcher.stop)
+        for redirect in (contextlib.redirect_stdout(io.StringIO()),
+                         contextlib.redirect_stderr(io.StringIO())):
+            redirect.__enter__()
+            self.addCleanup(redirect.__exit__, None, None, None)
+
+    def waits(self):
+        return [call.args[0] for call in self.sleep.call_args_list]
+
+    def test_overloaded_server_is_retried(self):
+        self.answers = [500, 503, 504, "ok"]
+        path = download_data.download_file(self.url, self.out)
+        self.assertEqual(Path(path).read_text(), "hello\n")
+        self.assertEqual(self.waits(), [60, 120, 300])
+
+    def test_gives_up_after_the_last_attempt(self):
+        self.answers = [504] * 5
+        with self.assertRaisesRegex(requests.HTTPError, "504"):
+            download_data.download_file(self.url, self.out)
+        self.assertEqual(len(self.agents), 4)
+
+    def test_refusals_are_not_retried(self):
+        for status in (403, 404, 429):
+            with self.subTest(status=status):
+                self.answers, self.agents = [status], []
+                with self.assertRaisesRegex(requests.HTTPError, str(status)):
+                    download_data.download_file(self.url, self.out)
+                self.assertEqual(len(self.agents), 1)
+        self.assertEqual(self.waits(), [])
+
+    def test_timeouts_are_retried(self):
+        # "stalls" times out halfway, so this also checks that the partial file is replaced.
+        self.answers = ["silent", "stalls", "ok"]
+        with mock.patch.object(download_data, "TIMEOUT", 0.3):
+            path = download_data.download_file(self.url, self.out)
+        self.assertEqual(Path(path).read_text(), "hello\n")
+        self.assertEqual(self.waits(), [60, 120])
+
+    def test_identifies_itself(self):
+        self.answers = ["ok"]
+        download_data.download_file(self.url, self.out)
+        self.assertRegex(self.agents[0], r"^log-dataset-downloader/\d")
 
 
 class PackagedListTest(unittest.TestCase):

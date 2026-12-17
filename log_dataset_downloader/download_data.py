@@ -4,12 +4,26 @@ import argparse
 import yaml
 import shutil
 import tarfile
+import time
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from zipfile import ZipFile
 import gzip
 from tqdm import tqdm
 
 DEFAULT_CONFIG = Path(__file__).with_name('datasets.yml')
+
+try:
+    VERSION = version('log-dataset-downloader')
+except PackageNotFoundError:  # run from a source folder that is not installed
+    VERSION = 'unknown'
+# Zenodo asks automated clients to identify themselves and may block the 'python-requests' default.
+USER_AGENT = f'log-dataset-downloader/{VERSION}'
+TIMEOUT = 120  # seconds for each wait for data, not for the whole transfer
+# Only temporary server problems are tried again. 403 and 429 may mean that the
+# server wants us to stop, so they fail at once.
+RETRY_STATUSES = (500, 502, 503, 504)  # Zenodo sends 500 now and then too
+RETRY_WAITS = (60, 120, 300)  # seconds before the 2nd, 3rd and 4th attempt
 
 
 class DownloadError(Exception):
@@ -30,9 +44,18 @@ def load_datasets(yaml_file):
         data = yaml.safe_load(file)
     return data
 
+def is_temporary(error):
+    """Whether a failed request is worth repeating: an overloaded server or a timeout."""
+    if isinstance(error, requests.HTTPError):
+        return error.response.status_code in RETRY_STATUSES
+    # A timeout in the middle of a transfer arrives as a ConnectionError.
+    return isinstance(error, requests.Timeout) or (
+        isinstance(error, requests.ConnectionError) and 'timed out' in str(error).lower())
+
 def download_file(url, dest_folder):
     """
-    Downloads a file from the given URL to the specified destination folder.
+    Downloads a file from the given URL to the specified destination folder. Temporary server
+    problems are retried after a wait, each time from the beginning of the file.
     
     Args:
         url (str): The URL of the file to download.
@@ -46,8 +69,21 @@ def download_file(url, dest_folder):
     if os.path.exists(file_path):
         return file_path
     
-    # The timeout limits each wait for data, not the whole transfer, so large files are fine.
-    with requests.get(url, stream=True, timeout=60) as r:
+    for wait in (*RETRY_WAITS, None):
+        try:
+            fetch_file(url, file_path)
+            return file_path
+        except requests.RequestException as e:
+            if wait is None or not is_temporary(e):
+                raise
+            print(f'Temporary problem with {filename}: {e}. Trying again in {wait} seconds.',
+                  flush=True)
+            time.sleep(wait)
+
+def fetch_file(url, file_path):
+    """Make one attempt to download a URL to file_path, overwriting what is there."""
+    filename = os.path.basename(file_path)
+    with requests.get(url, stream=True, timeout=TIMEOUT, headers={'User-Agent': USER_AGENT}) as r:
         r.raise_for_status()
         is_compressed_transfer = 'content-encoding' in r.headers
         total_size = 0 if is_compressed_transfer else int(r.headers.get('content-length', 0))
@@ -59,7 +95,6 @@ def download_file(url, dest_folder):
     downloaded_size = os.path.getsize(file_path)
     if total_size != 0 and downloaded_size != total_size:
         raise DownloadError(f'{filename} is incomplete: got {downloaded_size} of {total_size} bytes')
-    return file_path
 
 def unzip_file(zip_path, dest_folder):
     """

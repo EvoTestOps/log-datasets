@@ -44,7 +44,8 @@ paths["hdfs"]  # Path to ~/Datasets/hdfs
 
 `download()` raises `ValueError` for an unknown name and `DownloadError` if any dataset fails. The
 command exits with a non-zero code in both cases. The other datasets are still downloaded, and
-running again retries only the failed ones.
+running again retries only the failed ones. If a server has a temporary problem, the file is
+tried up to three more times, after 1, 2 and 5 minutes.
 
 ## The dataset list
 
