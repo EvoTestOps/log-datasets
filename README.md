@@ -124,6 +124,29 @@ This table is generated from [`datasets.yml`](log_datasets/datasets.yml). To upd
 | [zeek](DATASETS.md#zeek) | false | raw | 44 MB | 215 MB | 1,474,104 records + 315 header lines |
 | [access_log](DATASETS.md#access_log) | false | raw | 267 MB, by hand | 3.3 GB | 10,365,152 |
 
+### Download times
+
+For reference, these are the times from one test run in December 2026, on a 300 Mbit/s fibre connection in
+Finland. They cover the download only, not unpacking.
+
+| Dataset | Download | Time | Average speed |
+|---|---|---|---|
+| lo2v2 | 2.7 GB | 32 min | 1.5 MB/s |
+| thunderbird | 1.9 GB | 19 min | 1.7 MB/s |
+| lo2v1 | 1 GB | 12 min | 1.4 MB/s |
+| spirit | 864 MB | 28 s | 31 MB/s |
+| openstack-seq-labels-19 | 780 MB | 24 s | 32 MB/s |
+| liberty | 641 MB | 53 s | 12 MB/s |
+| nezha | 335 MB | 48 s (git clone) | 7 MB/s |
+| hdfs | 178 MB | 1 min 50 s | 1.6 MB/s |
+| ait_ads | 92 MB | 1 min 11 s | 1.3 MB/s |
+| logevol | 56 MB | 6 s | 9 MB/s |
+| bgl | 55 MB | 1 min 2 s | 0.9 MB/s |
+
+The other enabled datasets took a few seconds each, except `access_log`, which is downloaded by hand and was not timed.
+The same connection reached about 30 MB/s for some datasets, so the slow ones were probably limited on the server side.
+Everything from Zenodo (lo2v1, lo2v2, hdfs, ait_ads and bgl above) came at 1–2 MB/s. Speeds can vary between runs.
+
 ## Contributing
 
 To add a dataset, follow the existing examples in [`datasets.yml`](log_datasets/datasets.yml)
