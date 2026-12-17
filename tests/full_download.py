@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from log_dataset_downloader import list_datasets
+from log_datasets import list_datasets
 
 MIB, GIB = 2**20, 2**30
 SPARE = 2 * GIB  # leave at least this much free on the disk
@@ -100,7 +100,7 @@ def hosts_of(dataset):
 
 def run_downloader(name, folder):
     """Run the command users run, showing its output live. Return its exit code and output."""
-    command = [sys.executable, '-u', '-m', 'log_dataset_downloader.download_data',
+    command = [sys.executable, '-u', '-m', 'log_datasets.download_data',
                '--datasets', name, '--location', folder]
     output = b''
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:

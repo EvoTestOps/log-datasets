@@ -1,7 +1,7 @@
-# log-dataset-downloader
+# log-datasets
 This repository has two purposes:
 
-1. To maintain a list of public, labelled log anomaly datasets in [`datasets.yml`](log_dataset_downloader/datasets.yml) and credit their authors in [`datasets.bib`](log_dataset_downloader/datasets.bib).
+1. To maintain a list of public, labelled log anomaly datasets in [`datasets.yml`](log_datasets/datasets.yml) and credit their authors in [`datasets.bib`](log_datasets/datasets.bib).
 2. To provide a downloader for all those datasets.
 
 This project aims to cover all labelled datasets for log anomaly detection and includes some unlabelled datasets for testing different log formats.
@@ -11,7 +11,7 @@ We share several datasets with [Loghub](https://github.com/logpai/loghub), inclu
 ## Install
 
 ```bash
-pip install log-dataset-downloader
+pip install log-datasets
 ```
 
 ## List datasets
@@ -19,13 +19,13 @@ pip install log-dataset-downloader
 Use `--list` to preview datasets without downloading anything. You can combine filters.
 
 ```bash
-log-dataset-downloader --list
-log-dataset-downloader --list --labels true
-log-dataset-downloader --list --labeling-level sequence
-log-dataset-downloader --list --type raw
-log-dataset-downloader --list --max-download-mib 100
-log-dataset-downloader --list --min-unpacked-mib 1024
-log-dataset-downloader --list --labels true --max-download-mib 100
+log-datasets --list
+log-datasets --list --labels true
+log-datasets --list --labeling-level sequence
+log-datasets --list --type raw
+log-datasets --list --max-download-mib 100
+log-datasets --list --min-unpacked-mib 1024
+log-datasets --list --labels true --max-download-mib 100
 ```
 
 ## Download datasets
@@ -34,13 +34,13 @@ Remove `--list` from a filter example to download matching datasets enabled by d
 specific datasets by name.
 
 ```bash
-log-dataset-downloader --labels true --max-download-mib 100
-log-dataset-downloader --datasets hdfs bgl
-log-dataset-downloader --datasets bgl --location ./data
-log-dataset-downloader --config my_datasets.yml
+log-datasets --labels true --max-download-mib 100
+log-datasets --datasets hdfs bgl
+log-datasets --datasets bgl --location ./data
+log-datasets --config my_datasets.yml
 ```
 
-Running `log-dataset-downloader` without arguments downloads the default set.
+Running `log-datasets` without arguments downloads the default set.
 Check [disk space](#disk-space) first.
 
 Each dataset goes to `<destination>/<name>/` (default `~/Datasets`). Archives are deleted after
@@ -52,11 +52,11 @@ Add it as an optional dependency and import it only where you download:
 
 ```toml
 [project.optional-dependencies]
-download = ["log-dataset-downloader>=0.1"]
+download = ["log-datasets>=0.1"]
 ```
 
 ```python
-from log_dataset_downloader import download, list_datasets
+from log_datasets import download, list_datasets
 
 names = [d["name"] for d in list_datasets(labels=["true"], max_download_mib=100)]
 paths = download(["hdfs", "bgl"], destination="~/Datasets")
@@ -89,12 +89,12 @@ and Thunderbird account for 97 GB of the unpacked total and lo2v1 and lo2v2 for 
 `download: false` on those five and the rest fits in 21 GB, 8.9 GB of it openstack-seq-labels-19.
 
 The default `lo2v2` download is a subset. To download the full archive, run
-`log-dataset-downloader --datasets lo2v2-full`.
+`log-datasets --datasets lo2v2-full`.
 
 Sizes are approximate and use binary units (MB = MiB, GB = GiB). Line counts are for the
 log files as downloaded.
 
-This table is generated from [`datasets.yml`](log_dataset_downloader/datasets.yml). To update it, edit the YAML file and run `python scripts/update_readme.py`.
+This table is generated from [`datasets.yml`](log_datasets/datasets.yml). To update it, edit the YAML file and run `python scripts/update_readme.py`.
 
 | Dataset | Labels | Data type | Download | Unpacked | Lines |
 |---|---|---|---|---|---|
@@ -126,9 +126,9 @@ This table is generated from [`datasets.yml`](log_dataset_downloader/datasets.ym
 
 ## Contributing
 
-To add a dataset, follow the existing examples in [`datasets.yml`](log_dataset_downloader/datasets.yml)
-and [`datasets.bib`](log_dataset_downloader/datasets.bib). If the download needs special handling,
-follow the examples in [`download_data.py`](log_dataset_downloader/download_data.py).
+To add a dataset, follow the existing examples in [`datasets.yml`](log_datasets/datasets.yml)
+and [`datasets.bib`](log_datasets/datasets.bib). If the download needs special handling,
+follow the examples in [`download_data.py`](log_datasets/download_data.py).
 
 Run `python scripts/update_readme.py` to refresh the dataset table after editing the catalogue.
 

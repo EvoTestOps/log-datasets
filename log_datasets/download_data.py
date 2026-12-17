@@ -16,11 +16,11 @@ from tqdm import tqdm
 DEFAULT_CONFIG = Path(__file__).with_name('datasets.yml')
 
 try:
-    VERSION = version('log-dataset-downloader')
+    VERSION = version('log-datasets')
 except PackageNotFoundError:  # run from a source folder that is not installed
     VERSION = 'unknown'
 # Zenodo asks automated clients to identify themselves and may block the 'python-requests' default.
-USER_AGENT = f'log-dataset-downloader/{VERSION}'
+USER_AGENT = f'log-datasets/{VERSION}'
 TIMEOUT = 120  # seconds for each wait for data, not for the whole transfer
 # Only temporary server problems are tried again. 403 and 429 may mean that the
 # server wants us to stop, so they fail at once.

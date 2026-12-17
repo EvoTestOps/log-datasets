@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "log-dataset-downloader"
+name = "log-datasets"
 version = "0.1.0"
 description = "Download public log anomaly detection datasets by name"
 readme = "README.md"
@@ -24,10 +24,10 @@ dependencies = [
 ]
 
 [project.scripts]
-log-dataset-downloader = "log_dataset_downloader.download_data:cli"
+log-datasets = "log_datasets.download_data:cli"
 
 [tool.setuptools]
-packages = ["log_dataset_downloader"]
+packages = ["log_datasets"]
 
 [tool.setuptools.package-data]
-log_dataset_downloader = ["datasets.yml", "datasets.bib"]
+log_datasets = ["datasets.yml", "datasets.bib"]

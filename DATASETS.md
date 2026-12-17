@@ -1,6 +1,6 @@
 # Dataset descriptions
 
-[`datasets.yml`](log_dataset_downloader/datasets.yml) holds what is needed to download a dataset:
+[`datasets.yml`](log_datasets/datasets.yml) holds what is needed to download a dataset:
 `name`, `url`/`urls` (or `local_archive` + `source_url`) and `download`. An entry with
 `download: false` is fetched only when requested by name. Prefer that flag over deleting an entry:
 the file is the record of where each dataset came from.
@@ -10,7 +10,7 @@ The `--type`, `--labels` and `--labeling-level` options filter on `type` (`raw`,
 `labeling_level` (`line`, `sequence` or `time-window`).
 
 Each bundled dataset has a `citation` field with one or more BibTeX keys from
-[`datasets.bib`](log_dataset_downloader/datasets.bib). We prefer the original paper,
+[`datasets.bib`](log_datasets/datasets.bib). We prefer the original paper,
 then a published dataset record with a DOI, then the source repository.
 For example, `iot23` cites a dataset record and `logfmt` cites the Grafana Loki repository.
 
@@ -201,7 +201,7 @@ per test, each keeping every 20th line (lines 1, 21, 41, …). For the full arch
 
 The full LO2v2 archive includes all 115 runs with unsampled service logs, other container logs,
 metrics and traces. It uses the same test-level labels as [lo2v2](#lo2v2). Request it explicitly
-with `log-dataset-downloader --datasets lo2v2-full`. Allow space for both `LO2v2.zip` (61 GiB)
+with `log-datasets --datasets lo2v2-full`. Allow space for both `LO2v2.zip` (61 GiB)
 and the extracted files (~640 GB) during extraction.
 [Zenodo record 18937117](https://zenodo.org/records/18937117).
 
@@ -220,7 +220,7 @@ Hadoop 2 and 3 running HiBench workloads with injected faults. Each Spark block 
 session has a binary anomaly label. The training, validation and test splits are Python
 pickle files containing log messages and templates.
 
-Run `log-dataset-downloader --datasets logevol --location ./data` to download it on its own.
+Run `log-datasets --datasets logevol --location ./data` to download it on its own.
 SharePoint calls the archive `Logevol.zip`, but it is a gzip-compressed tar archive. The
 downloader saves it under the SharePoint token in `./data/logevol/`. Extract it manually
 with `tar -xzf <filename>` from that directory.

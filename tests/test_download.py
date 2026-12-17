@@ -20,8 +20,8 @@ import py7zr
 import requests
 import yaml
 
-from log_dataset_downloader import DownloadError, download, download_data, list_datasets
-from log_dataset_downloader.download_data import (
+from log_datasets import DownloadError, download, download_data, list_datasets
+from log_datasets.download_data import (
     DEFAULT_CONFIG, LABELING_LEVEL_CHOICES, LABELS_CHOICES, TYPE_CHOICES, cli, main,
 )
 
@@ -283,7 +283,7 @@ class RetryTest(unittest.TestCase):
     def test_identifies_itself(self):
         self.answers = ["ok"]
         download_data.download_file(self.url, self.out)
-        self.assertRegex(self.agents[0], r"^log-dataset-downloader/\d")
+        self.assertRegex(self.agents[0], r"^log-datasets/\d")
 
 
 class PackagedListTest(unittest.TestCase):
@@ -307,7 +307,7 @@ class PackagedListTest(unittest.TestCase):
 
     def test_json_requires_list(self):
         with mock.patch.object(sys, "argv", ["cli", "--json"]), mock.patch(
-                "log_dataset_downloader.download_data.main") as fetch:
+                "log_datasets.download_data.main") as fetch:
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
                 cli()
             self.assertEqual(error.exception.code, 2)
@@ -327,7 +327,7 @@ class PackagedListTest(unittest.TestCase):
             self.assertTrue(d.get("url") or d.get("urls") or d.get("local_archive"), d["name"])
 
     def test_full_lo2v2_requires_explicit_selection(self):
-        with mock.patch("log_dataset_downloader.download_data.fetch_datasets") as fetch:
+        with mock.patch("log_datasets.download_data.fetch_datasets") as fetch:
             main(None, DEFAULT_CONFIG)
             defaults = [entry["name"] for entry in fetch.call_args.args[0]]
             self.assertIn("lo2v2", defaults)
@@ -373,7 +373,7 @@ class PackagedListTest(unittest.TestCase):
         self.assertNotIn("hdfs", names)
 
     def test_import_works_without_git_program(self):
-        subprocess.run([sys.executable, "-c", "import log_dataset_downloader"], check=True,
+        subprocess.run([sys.executable, "-c", "import log_datasets"], check=True,
                        env={**os.environ, "PATH": ""})
 
 

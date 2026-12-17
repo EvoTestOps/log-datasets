@@ -22,7 +22,7 @@ def sort_key(entry):
 
 
 def table():
-    config = ROOT / "log_dataset_downloader/datasets.yml"
+    config = ROOT / "log_datasets/datasets.yml"
     entries = yaml.safe_load(config.read_text(encoding="utf-8"))["datasets"]
     descriptions = (ROOT / "DATASETS.md").read_text(encoding="utf-8")
     anchors = {}

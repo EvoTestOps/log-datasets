@@ -21,7 +21,7 @@ class InstallTest(unittest.TestCase):
             run("uv", "venv", temp / "env", cwd=temp)
             scripts = temp / "env" / ("Scripts" if os.name == "nt" else "bin")
             run("uv", "pip", "install", "--python", scripts / "python", wheel, cwd=temp)
-            self.assertIn("hdfs", run(scripts / "log-dataset-downloader", "--list", cwd=temp))
+            self.assertIn("hdfs", run(scripts / "log-datasets", "--list", cwd=temp))
             self.assertNotIn("polars", run("uv", "pip", "list", "--python", scripts / "python",
                                            cwd=temp).lower())
 
