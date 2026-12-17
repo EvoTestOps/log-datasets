@@ -4,7 +4,9 @@ This repository has two purposes:
 1. To maintain a list of public, labelled log anomaly datasets in [`datasets.yml`](log_dataset_downloader/datasets.yml) and credit their authors in [`datasets.bib`](log_dataset_downloader/datasets.bib).
 2. To provide a downloader for all those datasets.
 
-This project aims to cover all labelled datasets. It also includes some unlabelled datasets to make it easier to test different log formats.
+This project aims to cover all labelled datasets for log anomaly detection and includes some unlabelled datasets for testing different log formats.
+
+We share several datasets with [Loghub](https://github.com/logpai/loghub), including BGL and HDFS. We also include datasets that Loghub doesn’t list, such as [LO2v2](DATASETS.md#lo2v2) and [Nezha](DATASETS.md#nezha). Loghub provides download links. With our command-line tool or Python API, you can select datasets by name, data type, label availability or labelling level.
 
 ```
 pip install log-dataset-downloader
