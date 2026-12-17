@@ -51,7 +51,7 @@ EXPECTED = {
     'liberty': (641 * MIB, 1, 31_704_047_561, '*.log', 265_569_231),
     'openstack-seq-labels-19': (780 * MIB, 57_833, 9_400_794_821, None, None),
     'spirit': (864 * MIB, 1, 40_094_275_858, '*.log', 272_298_969),
-    'lo2v1': (1020 * MIB, 37_800, 16.4 * GIB, None, None),
+    'lo2v1': (1020 * MIB, 37_900, 17_618_795_746, None, None),  # 37,800 logs, 100 metrics files
     'thunderbird': (1933 * MIB, 1, 31_862_496_114, '*.log', 211_212_192),
     'lo2v2': (2770 * MIB, 43_084, 16_358_669_081, 'light-oauth2-logs/*/*/*.log', 103_140_992),
 }
