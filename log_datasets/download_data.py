@@ -131,7 +131,7 @@ def untar_file(tar_path, dest_folder):
         try:
             tar.extractall(dest_folder, filter='data')
         except TypeError:
-            # The extraction filter arrived in Python 3.12; this project still supports 3.9.
+            # Early Python 3.10 and 3.11 patch releases lack the extraction filter.
             tar.extractall(dest_folder)
     print(f'Extracted {tar_path} to {dest_folder}')
 

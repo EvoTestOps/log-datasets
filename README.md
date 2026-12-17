@@ -10,8 +10,16 @@ We share several datasets with [Loghub](https://github.com/logpai/loghub), inclu
 
 ## Install
 
+With [uv](https://docs.astral.sh/uv/), install the command-line tool:
+
 ```bash
-pip install log-datasets
+uv tool install log-datasets
+```
+
+To use the Python API, add the package to your project instead:
+
+```bash
+uv add log-datasets
 ```
 
 ## List datasets
