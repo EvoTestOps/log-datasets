@@ -304,11 +304,8 @@ def copy_local_dataset(name, source_folder, dest_folder):
     """
     Copies an already-downloaded dataset folder instead of fetching it again.
 
-    Several YAML configs point at the same public datasets but keep separate `root_folder`s (one
-    per format family, so their `test_data/` outputs don't collide). Re-downloading each of those
-    from scratch is wasteful once a master copy already exists on disk (typically the one
-    the packaged `datasets.yml` populates under `local_copy_folder`), so this copies it locally
-    instead of hitting the network again.
+    Set local_copy_folder in a custom config to the root_folder of an existing
+    collection. The packaged config downloads to ~/Datasets by default.
 
     Args:
         name (str): The name of the dataset.
@@ -408,7 +405,7 @@ def list_datasets(labels=None, labeling_levels=None, types=None, config=None):
 def download(names, destination=None, config=None):
     """Make sure the named datasets are on disk and return the folder of each, by name.
 
-    Names are required because the full set is about 150 GB. Datasets already in the destination
+    Named datasets can be fetched even when disabled by default. Datasets already in the destination
     are not downloaded again. Without a destination they go to the config's root_folder.
     """
     if isinstance(names, str):
@@ -501,8 +498,9 @@ def main(dest_base_folder, yaml_file, only_datasets=None, labels=None, labeling_
 def cli():
     parser = argparse.ArgumentParser(
         description='Download datasets to a specified location.',
-        epilog='Without --datasets this downloads every dataset the config enables, which for the '
-               'default datasets.yml is ~150 GB unzipped. Use --list to see the names and '
+        epilog='Without --datasets, enabled datasets matching the filters are downloaded. '
+               'Datasets requiring a manual download are skipped if unavailable. '
+               'Allow ~150 GB unpacked for the default configuration. Use --list to see the names and '
                '--datasets to fetch only the ones you want.')
     parser.add_argument('--location', type=str, help='The base folder where datasets should be downloaded. This overrides the location in the YAML file.')
     parser.add_argument('--config', type=str,
@@ -510,11 +508,11 @@ def cli():
                          help='Path to the YAML file containing dataset information. '
                               'Defaults to the datasets.yml in this package.')
     parser.add_argument('--datasets', '--dataset', nargs='+', metavar='NAME', dest='datasets',
-                        help='Download only these datasets, by name (e.g. --datasets openstack '
+                        help='Download only these datasets, by name (e.g. --datasets hdfs '
                              'bgl).')
     parser.add_argument('--labels', nargs='+', choices=LABELS_CHOICES, metavar='VALUE',
                         help='Download only datasets whose labels field is one of these: '
-                             f'{", ".join(LABELS_CHOICES)} (e.g. --labels true partial).')
+                             f'{", ".join(LABELS_CHOICES)} (e.g. --labels true).')
     parser.add_argument('--labeling-level', nargs='+', choices=LABELING_LEVEL_CHOICES,
                         metavar='LEVEL', dest='labeling_levels',
                         help='Download only datasets labelled at one of these levels: '

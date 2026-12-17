@@ -7,8 +7,12 @@ the file is the record of where each dataset came from.
 
 The `--type`, `--labels` and `--labeling-level` options filter on `type` (`raw`, `parsed-all`,
 `parsed-template-id-only` or `parsed-template-only`), `labels` (`true`/`false`/`partial`) and
-`labeling_level` (`line`, `sequence` or `time-window`). `paper` is the BibTeX key of the introducing
-paper in [`datasets.bib`](log_dataset_downloader/datasets.bib).
+`labeling_level` (`line`, `sequence` or `time-window`).
+
+Each bundled dataset has a `citation` field with one or more BibTeX keys from
+[`datasets.bib`](log_dataset_downloader/datasets.bib). We prefer the original paper,
+then a published dataset record with a DOI, then the source repository.
+For example, `iot23` cites a dataset record and `logfmt` cites the Grafana Loki repository.
 
 ## bgl
 
@@ -42,9 +46,9 @@ TraceBench v3 that are not downloaded here.
 Three Sandia National Labs supercomputer syslogs from the 2004–2006 USENIX
 [CFDR collection](https://www.usenix.org/cfdr-data#hpc4), gathered for Oliner and Stearley's DSN'07
 paper *What Supercomputers Say*. They share BGL's layout and label convention — leading `-` is
-normal, one label per line — but are two orders of magnitude larger, together roughly 750 million
-lines and 97 GB unpacked. That size is why they are normally left gzipped on disk: the `.gz` files
-they arrive as total 3.4 GB, and are readable as they stand.
+normal, one label per line. Together they contain roughly 750 million lines. The downloader
+extracts the 3.4 GB of gzip archives into `liberty2.log`, `spirit2.log` and `tbird2.log`
+(97 GB in total) and removes the archives.
 
 ## nezha
 
@@ -113,16 +117,17 @@ One scenario from the Open Threat Research Forge's
 [Security-Datasets](https://github.com/OTRF/Security-Datasets): 118 Windows event-log records
 captured while LSASS memory was dumped via direct syscalls, a credential-access technique. Records
 are NDJSON carrying the Windows event schema — `EventID`, `Channel`, `Message` — with a different
-field set per event type, so the file is small but structurally heterogeneous. Several hundred more
-scenarios are catalogued at [securitydatasets.com](https://securitydatasets.com).
+field set per event type, so the file is small but structurally heterogeneous.
+The events have no anomaly labels. Several hundred more scenarios are catalogued at [securitydatasets.com](https://securitydatasets.com).
 
 ## ait_ads
 
 The AIT Alert Data Set: intrusion-detection alerts produced by replaying the AIT Log Data Set V2
 testbed, eight simulated enterprise networks (`fox`, `harrison`, `russellmitchell`, …) each attacked
 over several days. Two detectors ran over every network, AMiner and Wazuh, giving 16 NDJSON files
-with two very different schemas and 2,655,821 alerts in total. Ground truth comes from a separate
-`labels.csv` downloaded alongside. [Zenodo record 8263181](https://zenodo.org/records/8263181).
+with two very different schemas and 2,655,821 alerts in total. The accompanying
+`labels.csv` gives the start and end times of each attack phase.
+[Zenodo record 8263181](https://zenodo.org/records/8263181).
 
 ## logfmt
 
@@ -190,15 +195,22 @@ every log rotation, so the column set can change partway through a file. Unlabel
 Logs from load-testing a [Light-OAuth2](https://github.com/networknt/light-oauth2) microservice
 deployment: 115 runs of 54 tests each, `correct` plus 53 that each inject one error. The test folder
 name is the label. The download is `light-oauth2-logs.zip`, a **subset**: only the 7 service logs
-per test, each keeping every 20th line (lines 1, 21, 41, …). The full `LO2v2.zip` (61 GB, ~640 GB unpacked) also has
-the other container logs, metrics and traces. [Zenodo record 18937117](https://zenodo.org/records/18937117).
+per test, each keeping every 20th line (lines 1, 21, 41, …). For the full archive, see [lo2v2-full](#lo2v2-full).
+
+## lo2v2-full
+
+The full LO2v2 archive includes all 115 runs with unsampled service logs, other container logs,
+metrics and traces. It uses the same test-level labels as [lo2v2](#lo2v2). Request it explicitly
+with `log-dataset-downloader --datasets lo2v2-full`. Allow space for both `LO2v2.zip` (61 GiB)
+and the extracted files (~640 GB) during extraction.
+[Zenodo record 18937117](https://zenodo.org/records/18937117).
 
 ## lo2v1
 
 The first LO2 release, same setup and labels. Every run executed `correct` first in a fixed order, so
 startup lines leak the label; use it for comparison with lo2v2, not as a benchmark. The download is
 `lo2-sample.zip`, a **subset**: the first 100 of 1,740 runs, 7 service logs per test, with the first
-100 lines of each log dropped and `correct` logs cut to about 1/6. The full `lo2-data.zip` (43 GB,
+100 lines of each log dropped and `correct` logs cut to about 1/6. The full `lo2-data.zip` (43 GiB,
 ~450 GB unpacked) is untrimmed and has all logs and metrics. [Zenodo record 14938118](https://zenodo.org/records/14938118).
 
 ## logevol

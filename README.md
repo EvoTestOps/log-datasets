@@ -1,7 +1,7 @@
 # log-dataset-downloader
 This repository has two purposes:
 
-1. To maintain a list of public, labelled log anomaly datasets, see [`datasets.yml`](log_dataset_downloader/datasets.yml), including the papers in which those datasets were published, see [`datasets.bib`](log_dataset_downloader/datasets.bib), to give credit to all authors.
+1. To maintain a list of public, labelled log anomaly datasets in [`datasets.yml`](log_dataset_downloader/datasets.yml) and credit their authors in [`datasets.bib`](log_dataset_downloader/datasets.bib).
 2. To provide a downloader for all those datasets.
 
 This project aims to cover all labelled datasets. It also includes some unlabelled datasets to make it easier to test different log formats.
@@ -17,7 +17,7 @@ log-dataset-downloader --labels true                     # only fully labelled d
 log-dataset-downloader --labeling-level sequence         # only sequence-labelled ones
 log-dataset-downloader --type raw                        # only datasets with original log lines
 log-dataset-downloader --config my_datasets.yml          # your own list
-log-dataset-downloader                                   # everything, see Disk space first
+log-dataset-downloader                                   # default datasets, see Disk space first
 ```
 
 Each dataset goes to `<destination>/<name>/` (default `~/Datasets`). Archives are deleted after
@@ -50,9 +50,12 @@ See [Dataset descriptions](DATASETS.md) for details about each dataset.
 
 ## Disk space
 
-The measured datasets total **~150 GB unpacked** and **~8.7 GB to download**. Liberty, Spirit
+The measured datasets enabled by default total **~150 GB unpacked** and **~8.7 GB to download**. Liberty, Spirit
 and Thunderbird account for 97 GB of the unpacked total and lo2v1 and lo2v2 for another 31 GB — set
 `download: false` on those five and the rest fits in 21 GB, 8.9 GB of it openstack-seq-labels-19.
+
+The default `lo2v2` download is a subset. To download the full archive, run
+`log-dataset-downloader --datasets lo2v2-full`.
 
 Sizes are binary units (MB = MiB, GB = GiB), measured on disk after unpacking; download sizes are
 the servers' `Content-Length`. Line counts are of the log files as downloaded.
@@ -71,6 +74,7 @@ the servers' `Content-Length`. Line counts are of the log files as downloaded.
 | [lo2v1](DATASETS.md#lo2v1) | true | raw | 1.0 GB | 16.4 GB | not counted; 37,800 log files |
 | [thunderbird](DATASETS.md#liberty-spirit-thunderbird) | true | raw | 1.9 GB | 29.7 GB | 211,212,192 |
 | [lo2v2](DATASETS.md#lo2v2) | true | raw | 2.7 GB | 15 GB | 103,140,992 |
+| [lo2v2-full](DATASETS.md#lo2v2-full) | true | raw | 61 GB (opt-in) | ~640 GB | not counted |
 | [adfa](DATASETS.md#adfa) | true | parsed | 2.3 MB | 8.8 MB | 5,951 traces, 2,747,550 syscall ids |
 | [awsctd](DATASETS.md#awsctd) | true | parsed | 9.7 MB | 559 MB | 592,505 traces, 174,847,810 syscall ids |
 | [openstack-line-labels-22](DATASETS.md#openstack-line-labels-22) | true | parsed | 78 MB | 78 MB | 217,534 rows + 1 header |

@@ -3,6 +3,7 @@ import functools
 import gzip
 import io
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -18,7 +19,9 @@ import py7zr
 import yaml
 
 from log_dataset_downloader import DownloadError, download, list_datasets
-from log_dataset_downloader.download_data import cli, main
+from log_dataset_downloader.download_data import (
+    DEFAULT_CONFIG, LABELING_LEVEL_CHOICES, LABELS_CHOICES, TYPE_CHOICES, cli, main,
+)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -187,6 +190,47 @@ class PackagedListTest(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         for d in entries:
             self.assertTrue(d.get("url") or d.get("urls") or d.get("local_archive"), d["name"])
+
+    def test_full_lo2v2_requires_explicit_selection(self):
+        with mock.patch("log_dataset_downloader.download_data.fetch_datasets") as fetch:
+            main(None, DEFAULT_CONFIG)
+            defaults = [entry["name"] for entry in fetch.call_args.args[0]]
+            self.assertIn("lo2v2", defaults)
+            self.assertNotIn("lo2v2-full", defaults)
+
+            main(None, DEFAULT_CONFIG, ["lo2v2-full"])
+            selected = fetch.call_args.args[0]
+            self.assertEqual([entry["name"] for entry in selected], ["lo2v2-full"])
+            self.assertTrue(selected[0]["url"].endswith("/LO2v2.zip?download=1"))
+
+    def test_catalogue_matches_cli_filters(self):
+        for entry in list_datasets():
+            with self.subTest(dataset=entry["name"]):
+                self.assertIn(entry["type"], TYPE_CHOICES)
+                labels = str(entry["labels"]).lower()
+                self.assertIn(labels, LABELS_CHOICES)
+                if labels == "false":
+                    self.assertNotIn("labeling_level", entry)
+                else:
+                    self.assertIn(entry["labeling_level"], LABELING_LEVEL_CHOICES)
+
+    def test_dataset_descriptions(self):
+        text = (Path(__file__).resolve().parents[1] / "DATASETS.md").read_text(encoding="utf-8")
+        headings = re.findall(r"^## (.+)$", text, re.MULTILINE)
+        names = [name.strip() for heading in headings for name in heading.split(",")]
+        self.assertCountEqual(names, [entry["name"] for entry in list_datasets()])
+
+    def test_dataset_citations(self):
+        bib = DEFAULT_CONFIG.with_suffix(".bib").read_text(encoding="utf-8")
+        keys = re.findall(r"^@\w+\s*\{\s*([^,\s]+),", bib, re.MULTILINE)
+        cited = set()
+        for entry in list_datasets():
+            refs = entry.get("citation")
+            self.assertTrue(refs, entry["name"])
+            for key in [refs] if isinstance(refs, str) else refs:
+                self.assertIn(key, keys, entry["name"])
+                cited.add(key)
+        self.assertCountEqual(keys, cited)
 
     def test_filters(self):
         names = [d["name"] for d in list_datasets(labels=["true"], labeling_levels=["line"])]

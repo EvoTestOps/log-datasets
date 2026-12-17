@@ -1,7 +1,6 @@
-% Papers that introduced the datasets in datasets.yml. Each entry's `paper:` field there names the
-% key(s) here; `note` lists which datasets.yml entries an item covers. Every DOI was resolved via
-% doi.org. Datasets with no introducing paper (nginx_json, security_datasets, logfmt, zeek, iis)
-% have no entry.
+% Papers, dataset records and repositories cited by the citation field in datasets.yml.
+% Each note lists the corresponding dataset names. Multiple datasets can share
+% a citation, and one dataset can cite several sources.
 
 @inproceedings{oliner2007supercomputers,
   author    = {Oliner, Adam and Stearley, Jon},
@@ -177,7 +176,7 @@
   year      = {2026},
   doi       = {10.1109/IEEEDATA.2026.3701668},
   url       = {https://doi.org/10.1109/IEEEDATA.2026.3701668},
-  note      = {Datasets: lo2v2 (Zenodo record 18937117)}
+  note      = {Datasets: lo2v2, lo2v2-full (Zenodo record 18937117)}
 }
 
 @inproceedings{huo2023evlog,
@@ -190,4 +189,49 @@
   doi       = {10.1109/ISSRE59848.2023.00018},
   url       = {https://doi.org/10.1109/ISSRE59848.2023.00018},
   note      = {Datasets: logevol (LogEvol: Spark2/Spark3, Hadoop2/Hadoop3)}
+}
+
+% https://github.com/elastic/examples/commit/8e13a76870edf5ca4af57ee9b643f9883647ba3d
+@misc{elasticNginxJson,
+  author    = {{Elastic}},
+  title     = {Elastic Examples: {NGINX} access logs in {JSON} format},
+  year      = {2015},
+  url       = {https://github.com/elastic/examples},
+  note      = {Datasets: nginx_json}
+}
+
+% https://github.com/OTRF/Security-Datasets/commit/b6d0eb3b282c1005221640687fcf8d4985e8b768
+@misc{otrfSecurityDatasets,
+  author    = {{Open Threat Research Forge}},
+  title     = {Security Datasets: {Windows} event logs for {LSASS} memory dumping with {Dumpert}},
+  year      = {2020},
+  url       = {https://github.com/OTRF/Security-Datasets},
+  note      = {Datasets: security_datasets}
+}
+
+% https://github.com/grafana/loki/commit/7630f33ecfea6aa520c4259449eb890125a72a61
+@misc{grafanaLokiLogfmt,
+  author    = {{Grafana Labs}},
+  title     = {{Grafana Loki}: {logfmt} test data for the {Drain} log parser},
+  year      = {2024},
+  url       = {https://github.com/grafana/loki/tree/main/pkg/pattern/drain/testdata},
+  note      = {Datasets: logfmt}
+}
+
+% https://github.com/brimdata/zed-sample-data/commit/1823629003d3a3986aa1c56371d6ccbb96e3a8be
+@misc{brimZeekDefault,
+  author    = {{Brim Data}},
+  title     = {{Zed} sample data: {Zeek} logs with default settings},
+  year      = {2019},
+  url       = {https://github.com/brimdata/zed-sample-data/tree/main/zeek-default},
+  note      = {Datasets: zeek}
+}
+
+% https://github.com/splunk/attack_data/commit/a599560f18104a8edf34aba6bc03daea245f305d
+@misc{splunkAttackDataIis,
+  author    = {{Splunk}},
+  title     = {Splunk Attack Data: {Microsoft IIS} web server logs},
+  year      = {2025},
+  url       = {https://github.com/splunk/attack_data},
+  note      = {Datasets: iis (Exchange 2016 logs added in 2021, PowerShell Web Access in 2024, WSUS in 2025)}
 }
