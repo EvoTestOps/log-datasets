@@ -38,6 +38,7 @@ class DownloadTest(unittest.TestCase):
         self.root = Path(temp.name)
         self.served, self.out = self.root / "served", self.root / "out"
         self.served.mkdir()
+        self.cache = self.out / "archives"
 
         payload = self.root / "a.log"
         payload.write_text("hello\n")
@@ -71,20 +72,140 @@ class DownloadTest(unittest.TestCase):
     def entry(self, name, *files, **fields):
         return {"name": name, "urls": [self.url + f for f in files], **fields}
 
-    def test_every_archive_type_is_unpacked_and_removed(self):
+    def test_every_archive_type_is_unpacked_and_retained(self):
         files = ["z.zip?download=1", "t.tar.gz", "s.7z", "a.gz", "a.log"]
         names = [f"d{i}" for i in range(len(files))]
         config = self.config(*(self.entry(n, f) for n, f in zip(names, files)))
-        paths = download(names, config=config)
-        for name in names:
+        paths = download(names, config=config, extract=True)
+        for name, filename in zip(names, files):
+            self.assertTrue((self.cache / name / filename.split("?")[0]).is_file())
             self.assertEqual(paths[name], self.out / name)
             self.assertEqual([p.name for p in paths[name].iterdir()], ["a.log"])
             self.assertEqual((paths[name] / "a.log").read_text(), "hello\n")
 
+    def test_download_only_and_offline_reuse(self):
+        files = ["z.zip", "t.tar.gz", "s.7z", "a.gz", "a.log"]
+        config = self.config(self.entry("mixed", "z.zip?download=1", *files[1:]))
+        cache = self.out / "archives" / "mixed"
+        self.assertEqual(download("mixed", config=config), {"mixed": cache})
+        self.assertFalse((self.out / "mixed").exists())
+        self.assertEqual(sorted(p.name for p in cache.iterdir()), sorted(files))
+        with mock.patch("requests.get", side_effect=AssertionError("unexpected network call")):
+            download("mixed", config=config)
+            paths = download("mixed", config=config, extract=True)
+        self.assertEqual((paths["mixed"] / "a.log").read_text(), "hello\n")
+        for filename in files:
+            self.assertEqual((cache / filename).read_bytes(), (self.served / filename).read_bytes())
+
+    def test_unexpected_or_incomplete_sources_block_both_modes(self):
+        config = self.config(self.entry("mixed", "z.zip", "a.log"))
+        cache = self.cache / "mixed"
+        cache.mkdir(parents=True)
+        (cache / "z.zip").write_bytes((self.served / "z.zip").read_bytes())
+        with mock.patch("requests.get") as request, mock.patch.object(download_data, "unpack_or_copy") as unpack:
+            for filename in ["backup.xz", "z.gz", ".hidden"]:
+                backup = cache / filename
+                backup.write_bytes(b"keep")
+                for extract in [False, True]:
+                    with contextlib.redirect_stdout(io.StringIO()) as out:
+                        self.assertEqual(download("mixed", config=config, extract=extract), {})
+                    self.assertIn("missing a.log", out.getvalue())
+                    self.assertIn("unexpected " + filename, out.getvalue())
+                    self.assertEqual(backup.read_bytes(), b"keep")
+                backup.unlink()
+            self.assertEqual(download("mixed", config=config, extract=True), {})
+            (cache / "a.log").mkdir()
+            self.assertEqual(download("mixed", config=config, extract=True), {})
+            (cache / "a.log").rmdir()
+            (cache / "a.log").touch()
+            (cache / "extra").touch()
+            self.assertEqual(download("mixed", config=config, extract=True), {})
+            request.assert_not_called()
+            unpack.assert_not_called()
+        self.assertFalse((self.out / "mixed").exists())
+
+    def test_nonempty_dataset_blocks_download_and_extraction(self):
+        config = self.config(self.entry("one", "z.zip"))
+        folder = self.out / "one"
+        folder.mkdir(parents=True)
+        (folder / "backup.xz").write_bytes(b"keep")
+        with mock.patch("requests.get") as request:
+            for extract in [False, True]:
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(download("one", config=config, extract=extract), {"one": folder})
+                self.assertIn("nonempty", out.getvalue())
+            request.assert_not_called()
+        self.assertFalse(self.cache.exists())
+        self.assertEqual((folder / "backup.xz").read_bytes(), b"keep")
+
+    def test_cli_reports_conflict_and_continues(self):
+        config = self.config(self.entry("one", "z.zip"), self.entry("two", "z.zip"))
+        (self.cache / "one").mkdir(parents=True)
+        (self.cache / "one/backup.gz").touch()
+        (self.cache / "two").mkdir()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            main(None, config, extract=True)
+        self.assertIn("Skipping one", out.getvalue())
+        self.assertIn("backup.gz", out.getvalue())
+        self.assertFalse((self.out / "one").exists())
+        self.assertTrue((self.out / "two/a.log").is_file())
+
+    def test_cached_github_folders(self):
+        def clone(url, dest):
+            for folder in ("first", "second"):
+                path = Path(dest) / folder
+                path.mkdir(parents=True)
+                (path / "data").write_text(folder)
+
+        base = "https://github.com/example/logs/tree/main/"
+        config = self.config({"name": "git", "urls": [base + "first/", base + "second/"]})
+        with mock.patch.object(download_data, "clone_github_repo", side_effect=clone) as fetch:
+            download("git", config=config)
+            path = download("git", config=config, extract=True)["git"]
+            fetch.assert_called_once()
+        self.assertEqual((path / "second/data").read_text(), "second")
+
+    def test_archive_cli_modes_and_existing_dataset(self):
+        config = self.config(self.entry("one", "z.zip"), self.entry("two", "a.gz"))
+        args = ["cli", "--config", str(config), "--datasets"]
+        with mock.patch.object(sys, "argv", args + ["one"]):
+            cli()
+        self.assertFalse((self.out / "one").exists())
+        self.assertTrue((self.cache / "one/z.zip").is_file())
+        (self.served / "z.zip").unlink()
+        with mock.patch.object(sys, "argv", args + ["one", "two", "-extract"]):
+            cli()
+        self.assertEqual((self.out / "one/a.log").read_text(), "hello\n")
+        self.assertTrue((self.cache / "one/z.zip").exists())
+        self.assertTrue((self.cache / "two/a.gz").exists())
+        (self.out / "two/a.log").write_text("edited")
+        with mock.patch.object(sys, "argv", args + ["two", "--extract"]):
+            cli()
+        self.assertEqual((self.out / "two/a.log").read_text(), "edited")
+
+    def test_failed_transfer_and_failed_extraction(self):
+        config = self.config(self.entry("broken", "a.log", "broken.zip"))
+        with self.assertRaises(DownloadError):
+            download("broken", config=config)
+        self.assertEqual(list((self.out / "archives").iterdir()), [])
+        (self.served / "broken.zip").write_bytes(b"bad")
+        with self.assertRaises(DownloadError):
+            download("broken", config=config, extract=True)
+        self.assertFalse((self.out / "broken").exists())
+        self.assertEqual((self.out / "archives/broken/broken.zip").read_bytes(), b"bad")
+
+    def test_retained_manual_archive(self):
+        archive = self.served / "z.zip"
+        config = self.config({"name": "manual", "local_archive": str(archive)})
+        download("manual", config=config)
+        archive.unlink()
+        main(None, config, extract=True)
+        self.assertEqual((self.out / "manual/a.log").read_text(), "hello\n")
+
     def test_only_named_datasets_go_to_the_destination(self):
         config = self.config(self.entry("one", "a.log", download=False), self.entry("two", "a.log"))
         download("one", destination=self.root / "other", config=config)
-        self.assertEqual([p.name for p in (self.root / "other").iterdir()], ["one"])
+        self.assertEqual([p.name for p in (self.root / "other/archives").iterdir()], ["one"])
         self.assertFalse(self.out.exists())
 
     def test_unknown_name(self):
@@ -99,7 +220,7 @@ class DownloadTest(unittest.TestCase):
         config = self.config(self.entry("bad", "a.log", "late.log"), self.entry("good", "a.log"))
         with self.assertRaisesRegex(DownloadError, "bad"):
             download(["bad", "good"], config=config)
-        self.assertEqual([p.name for p in self.out.iterdir()], ["good"])
+        self.assertEqual([p.name for p in self.cache.iterdir()], ["good"])
         with self.assertRaises(SystemExit) as raised:
             main(None, config)
         self.assertNotIn(raised.exception.code, (0, None))
@@ -119,14 +240,14 @@ class DownloadTest(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 download("one", config=config)
 
-        self.assertFalse((self.out / "one").exists())
-        self.assertFalse((self.out / ".one.partial").exists())
+        self.assertFalse((self.cache / "one").exists())
+        self.assertFalse((self.cache / ".one.partial").exists())
         path = download("one", config=config)["one"]
         self.assertEqual((path / "a.log").read_text(), "hello\n")
 
     def test_abandoned_partial_folder_is_replaced(self):
         config = self.config(self.entry("one", "a.log"))
-        partial = self.out / ".one.partial"
+        partial = self.cache / ".one.partial"
         partial.mkdir(parents=True)
         (partial / "a.log").write_text("hel")
         (partial / "stale.log").touch()
@@ -139,15 +260,16 @@ class DownloadTest(unittest.TestCase):
     def test_corrupt_archive_fails(self):
         (self.served / "broken.zip").write_text("not a zip")
         with self.assertRaises(DownloadError):
-            download(["x"], config=self.config(self.entry("x", "broken.zip")))
-        self.assertEqual(list(self.out.iterdir()), [])
+            download(["x"], config=self.config(self.entry("x", "broken.zip")), extract=True)
+        self.assertFalse((self.out / "x").exists())
+        self.assertTrue((self.cache / "x/broken.zip").exists())
 
     def test_existing_dataset_is_kept_but_empty_folder_is_not(self):
         config = self.config(self.entry("full", "a.log"), self.entry("empty", "a.log"))
         (self.out / "full").mkdir(parents=True)
         (self.out / "full" / "mine").touch()
         (self.out / "empty").mkdir()
-        paths = download(["full", "empty"], config=config)
+        paths = download(["full", "empty"], config=config, extract=True)
         self.assertEqual([p.name for p in paths["full"].iterdir()], ["mine"])
         self.assertEqual([p.name for p in paths["empty"].iterdir()], ["a.log"])
 
@@ -156,8 +278,8 @@ class DownloadTest(unittest.TestCase):
         here = {"name": "here", "local_archive": str(archive)}
         missing = {"name": "missing", "local_archive": str(self.root / "no.zip")}
         config = self.config(here, missing)
-        main(None, config)
-        self.assertEqual([p.name for p in self.out.iterdir()], ["here"])
+        main(None, config, extract=True)
+        self.assertEqual([p.name for p in self.cache.iterdir()], ["here"])
         self.assertTrue(archive.exists())
         with self.assertRaisesRegex(DownloadError, "by hand"):
             download(["missing"], config=config)
@@ -167,7 +289,7 @@ class DownloadTest(unittest.TestCase):
         (master / "one").mkdir(parents=True)
         (master / "one" / "copied").touch()
         config = self.config(self.entry("one", "missing.log"), local_copy_folder=str(master))
-        main(None, config)
+        main(None, config, extract=True)
         self.assertEqual([p.name for p in (self.out / "one").iterdir()], ["copied"])
 
     def test_main_honours_flags_and_filters(self):
@@ -175,7 +297,7 @@ class DownloadTest(unittest.TestCase):
                              self.entry("yes", "a.log", labels=True),
                              self.entry("no", "a.log", labels=False))
         main(None, config, labels=["true"])
-        self.assertEqual([p.name for p in self.out.iterdir()], ["yes"])
+        self.assertEqual([p.name for p in self.cache.iterdir()], ["yes"])
 
     def test_size_limits_for_listing_and_download(self):
         config = self.config(
@@ -196,14 +318,14 @@ class DownloadTest(unittest.TestCase):
         self.assertEqual(json.loads(out.getvalue()), entries)
         with mock.patch.object(sys, "argv", args):
             cli()
-        self.assertEqual(list(self.out.iterdir()), [self.out / "match"])
+        self.assertEqual(list(self.cache.iterdir()), [self.cache / "match"])
 
     def test_command_line(self):
         config = self.config(self.entry("one", "a.log"), self.entry("two", "a.log"))
         with mock.patch.object(sys, "argv", ["x", "--config", str(config), "--datasets", "two",
                                              "--location", str(self.root / "cli")]):
             cli()
-        self.assertEqual([p.name for p in (self.root / "cli").iterdir()], ["two"])
+        self.assertEqual([p.name for p in (self.root / "cli/archives").iterdir()], ["two"])
 
 
 class RetryTest(unittest.TestCase):

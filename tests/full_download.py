@@ -101,7 +101,7 @@ def hosts_of(dataset):
 def run_downloader(name, folder):
     """Run the command users run, showing its output live. Return its exit code and output."""
     command = [sys.executable, '-u', '-m', 'log_datasets.download_data',
-               '--datasets', name, '--location', folder]
+               '--extract', '--datasets', name, '--location', folder]
     output = b''
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
         try:

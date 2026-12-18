@@ -7,6 +7,7 @@ import yaml
 import shutil
 import tarfile
 import time
+from contextlib import contextmanager
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from zipfile import ZipFile
@@ -64,7 +65,7 @@ def download_file(url, dest_folder):
         dest_folder (str): The directory where the file should be saved.
     """
     os.makedirs(dest_folder, exist_ok=True)
-    filename = url.split('/')[-1].split('?')[0]
+    filename = source_name(url)
     file_path = os.path.join(dest_folder, filename)
     
     # Check if file already exists
@@ -248,6 +249,16 @@ def transform_github_url(url):
     folder_path = '/'.join(repo_path.split('/')[2:])
     return repo_url, folder_path
 
+def source_name(url):
+    """Use the last path component for both files and GitHub folders."""
+    return Path(url.split('?')[0]).name
+
+
+def _github_folder(url):
+    extensions = ('.zip', '.gz', '.7z', '.tar', '.rar', '.csv', '.txt')
+    return url and 'github.com' in url and not url.lower().endswith(extensions)
+
+
 def download_all_parts(name, urls, dest_folder):
     """
     Downloads all parts of a dataset from multiple URLs.
@@ -262,12 +273,10 @@ def download_all_parts(name, urls, dest_folder):
         if url is None:
             raise DownloadError(f'No valid URL provided for {name}.')
 
-        # If the github link already points to a single file, we don't need a temp folder
-        file_extensions = ['.zip', '.gz', '.7z', '.tar', '.rar', '.csv', '.txt']
-        if 'github.com' in url and not any(url.lower().endswith(ext) for ext in file_extensions):
+        filename = source_name(url)
+        if _github_folder(url):
             repo_url, folder_path = transform_github_url(url)
-            last_folder_name = folder_path.split('/')[-1]
-            full_dest_folder = os.path.join(dest_folder, last_folder_name)
+            full_dest_folder = os.path.join(dest_folder, filename)
             temp_repo_folder = os.path.join(dest_folder, 'temp_repo')
             
             # Clone the repository if not already cloned
@@ -279,52 +288,17 @@ def download_all_parts(name, urls, dest_folder):
             move_github_folder(temp_repo_folder, folder_path, full_dest_folder)
         else:
             print(f'Downloading {url} into {dest_folder}')
-            file_path = download_file(url, dest_folder)
-            if file_path.endswith('.zip'):
-                unzip_file(file_path, dest_folder)
-                os.remove(file_path)  # Remove the zip after extraction
-            elif is_tar(file_path):
-                untar_file(file_path, dest_folder)
-                os.remove(file_path)  # Remove the tarball after extraction
-            elif file_path.endswith('.gz'):
-                ungzip_file(file_path, dest_folder)
-                os.remove(file_path)  # Remove the gz after extraction
-            elif file_path.endswith('.7z'):
-                un7z_file(file_path, dest_folder)
-                os.remove(file_path)  # Remove the 7z after extraction
-            # else: a bare file (no archive extension) - it's already the payload in its
-            # final place, so leave it. Removing it unconditionally here used to delete the
-            # only copy of any dataset shipped as a plain file (e.g. nginx_json).
+            download_file(url, dest_folder)
 
     # Clean up cloned repositories
     for repo_url, repo_folder in cloned_repos.items():
         shutil.rmtree(repo_folder)
 
-def extract_local_archive(name, archive, dest_folder, source_url=None):
-    """
-    Unpacks a dataset from an archive already on disk, for datasets this script cannot fetch.
-
-    Some datasets are served only to a logged-in account - Kaggle is the usual case - so there is
-    no URL to GET. The YAML entry then carries `local_archive` pointing at a copy the user
-    downloaded by hand, and optionally `source_url` saying where to get it. The archive is only
-    read: unlike a downloaded one it is never removed, because it is the user's file and this
-    script did not put it there.
-
-    Args:
-        name (str): The name of the dataset.
-        archive (str): Path to the local archive, '~' allowed.
-        dest_folder (str): The directory where the contents should be extracted.
-        source_url (str, optional): Where the archive can be obtained, quoted if it is missing.
-    """
-    path = os.path.expanduser(archive)
-    if not os.path.exists(path):
-        where = f' from {source_url}' if source_url else ''
-        raise DownloadError(
-            f'Local archive {path} for {name} not found. Download it by hand{where}, put it '
-            f'there, and re-run - or set "download: false" for {name} to skip it.')
-
-    os.makedirs(dest_folder, exist_ok=True)
-    print(f'Extracting local archive {path} into {dest_folder}')
+def unpack_or_copy(path, dest_folder):
+    """Prepare a retained source without modifying it."""
+    if os.path.isdir(path):
+        shutil.copytree(path, Path(dest_folder) / Path(path).name)
+        return
     if path.endswith('.zip'):
         unzip_file(path, dest_folder)
     elif is_tar(path):
@@ -334,7 +308,7 @@ def extract_local_archive(name, archive, dest_folder, source_url=None):
     elif path.endswith('.7z'):
         un7z_file(path, dest_folder)
     else:
-        shutil.copy2(path, dest_folder)  # not an archive: it is already the payload
+        shutil.copy2(path, dest_folder)
 
 
 def copy_local_dataset(name, source_folder, dest_folder):
@@ -397,52 +371,131 @@ def matches_filters(dataset, labels=None, labeling_levels=None, types=None, size
     return True
 
 
-def fetch_dataset(dataset, root_folder, local_copy_folder=None):
-    """Put one dataset under root_folder, or leave nothing there if that fails.
-
-    The work happens in a hidden sibling folder. An existing dataset folder is taken as complete,
-    so a half-finished one would otherwise be skipped on every later run.
-    """
-    name = dataset['name']
-    root = Path(root_folder)
-    dataset_folder = root / name
-    if dataset_folder.exists():
-        if any(dataset_folder.iterdir()):
-            print(f'Folder {dataset_folder} already exists. Skipping download for {name}.')
-            return dataset_folder
-        # LogLead's earlier downloader left an empty folder behind when a download failed.
-        dataset_folder.rmdir()
-
-    partial = root / f'.{name}.partial'
+@contextmanager
+def _staging_folder(folder):
+    """Discard interrupted work and clean up on failure."""
+    partial = folder.with_name(f'.{folder.name}.partial')
     if partial.exists():
         shutil.rmtree(partial)
     partial.mkdir(parents=True)
     try:
-        source = Path(local_copy_folder).expanduser() / name if local_copy_folder else None
-        if source and source.exists():
-            copy_local_dataset(name, str(source), str(partial))
-        else:
-            if source:
-                print(f'local_copy_folder set but {source} not found; falling back to '
-                      f'downloading {name}.')
-            if dataset.get('local_archive'):
-                extract_local_archive(name, dataset['local_archive'], str(partial),
-                                      dataset.get('source_url'))
-            else:
-                download_all_parts(name, dataset.get('urls') or [dataset.get('url')], str(partial))
-        partial.rename(dataset_folder)
+        yield partial
     finally:
         shutil.rmtree(partial, ignore_errors=True)
-    return dataset_folder
 
 
-def fetch_datasets(datasets, root_folder, local_copy_folder=None):
+def _occupied(folder):
+    """Even a hidden file or an empty subdirectory counts as existing data."""
+    return folder.is_dir() and any(folder.iterdir())
+
+
+def _check_sources(name, cache, parts):
+    """Require the exact configured set before working with an existing collection."""
+    expected = {filename for filename, _ in parts}
+    found = {path.name for path in cache.iterdir()}
+    problems = []
+    for label, files in [('missing', expected - found), ('unexpected', found - expected)]:
+        if files:
+            problems.append(f'{label} {", ".join(sorted(files))}')
+    for filename, url in parts:
+        path = cache / filename
+        if filename in found and not (path.is_dir() if _github_folder(url) else path.is_file()):
+            problems.append(f'wrong file type for {filename}')
+    if problems:
+        print(f'Skipping {name}: {cache} contains a different set of sources '
+              f'({"; ".join(problems)}). No download or extraction.')
+        return False
+    return True
+
+
+def _retain_sources(dataset, cache, local_cache=None):
+    """Reuse a complete collection, or populate an empty one from a single source."""
+    name = dataset['name']
+    archive = Path(dataset['local_archive']).expanduser() if dataset.get('local_archive') else None
+    if archive:
+        parts = [(archive.name, None)]
+    else:
+        urls = dataset.get('urls') or [dataset.get('url')]
+        if not all(urls):
+            raise DownloadError(f'No valid URL provided for {name}.')
+        parts = [(source_name(url), url) for url in urls]
+
+    sources = [cache / filename for filename, _ in parts]
+    if _occupied(cache):
+        if not _check_sources(name, cache, parts):
+            return None
+        print(f'Using existing sources for {name} in {cache}. Skipping download.')
+        return sources
+
+    if local_cache and _occupied(local_cache):
+        if not _check_sources(name, local_cache, parts):
+            return None
+    else:
+        local_cache = None
+
+    with _staging_folder(cache) as partial:
+        if local_cache:
+            shutil.copytree(local_cache, partial, dirs_exist_ok=True)
+        elif archive:
+            if not archive.is_file():
+                where = f" from {dataset['source_url']}" if dataset.get('source_url') else ''
+                raise DownloadError(f'Local archive {archive} for {name} not found. '
+                                    f'Download it by hand{where} and re-run.')
+            shutil.copy2(archive, partial)
+        else:
+            download_all_parts(name, urls, str(partial))
+        if cache.exists():
+            cache.rmdir()
+        partial.rename(cache)
+    return sources
+
+
+def fetch_dataset(dataset, root_folder, local_copy_folder=None, *, extract=False):
+    """Leave existing data untouched and extract only known sources."""
+    root = Path(root_folder)
+    name = dataset['name']
+    folder = root / name
+    cache = root / 'archives' / name
+    local = Path(local_copy_folder).expanduser() if local_copy_folder else None
+    local_cache = local / 'archives' / name if local else None
+    if _occupied(folder) and (extract or not _occupied(cache)):
+        print(f'Skipping {name}: {folder} is nonempty. No download or extraction.')
+        return folder
+
+    if not _occupied(cache) and local and _occupied(local / name):
+        if not extract:
+            print(f'Skipping {name}: {local / name} is nonempty. No download.')
+            return local / name
+        sources = None
+    else:
+        sources = _retain_sources(dataset, cache, local_cache)
+        if sources is None:
+            return None
+        if not extract:
+            return cache
+
+    with _staging_folder(folder) as partial:
+        if sources is None:
+            copy_local_dataset(name, str(local / name), str(partial))
+        else:
+            for source in sources:
+                unpack_or_copy(str(source), str(partial))
+        if folder.exists():
+            folder.rmdir()
+        partial.rename(folder)
+    return folder
+
+
+def fetch_datasets(datasets, root_folder, local_copy_folder=None, *,
+                   extract=False):
     """Try every dataset before reporting failures, so one dead link does not block the rest."""
     paths, failures = {}, []
     for dataset in datasets:
         name = dataset['name']
         try:
-            paths[name] = fetch_dataset(dataset, root_folder, local_copy_folder)
+            path = fetch_dataset(dataset, root_folder, local_copy_folder, extract=extract)
+            if path is not None:
+                paths[name] = path
         except Exception as e:
             print(f'Failed to download {name}: {e}')
             failures.append((name, e))
@@ -466,11 +519,13 @@ def _filtered_datasets(config, labels, labeling_levels, types, ranges):
             if matches_filters(d, labels, labeling_levels, types, ranges)]
 
 
-def download(names, destination=None, config=None):
+def download(names, destination=None, config=None, *, extract=False):
     """Make sure the named datasets are on disk and return the folder of each, by name.
 
     Named datasets can be fetched even when disabled by default. Datasets already in the destination
-    are not downloaded again. Without a destination they go to the config's root_folder.
+    are reused. Without a destination they go to the config's root_folder.
+    Set extract=True to unpack saved sources. A nonempty dataset folder blocks downloads.
+    Unexpected source sets are reported and omitted from the result.
     """
     if isinstance(names, str):
         names = [names]
@@ -483,13 +538,13 @@ def download(names, destination=None, config=None):
                          f'Available: {", ".join(entries)}')
     root_folder = Path(destination or data['root_folder']).expanduser()
     return fetch_datasets([entries[name] for name in dict.fromkeys(names)], root_folder,
-                          data.get('local_copy_folder'))
+                          data.get('local_copy_folder'), extract=extract)
 
 
 def main(dest_base_folder, yaml_file, only_datasets=None, labels=None, labeling_levels=None,
-         types=None, size_ranges=()):
+         types=None, size_ranges=(), *, extract=False):
     """
-    Downloads and unzips datasets to the specified base folder.
+    Downloads datasets and optionally extracts them to the specified base folder.
 
     Args:
         dest_base_folder (str): The base folder where datasets should be downloaded.
@@ -545,27 +600,32 @@ def main(dest_base_folder, yaml_file, only_datasets=None, labels=None, labeling_
         if only_datasets is None and archive and not os.path.exists(os.path.expanduser(archive)):
             # Needs a download by hand, which someone fetching everything did not ask for. A copy
             # in local_copy_folder or an earlier run still counts.
-            copies = [os.path.join(root_folder, name)]
+            roots = [Path(root_folder)]
             if local_copy_folder:
-                copies.append(os.path.join(os.path.expanduser(local_copy_folder), name))
-            if not any(os.path.exists(copy) for copy in copies):
+                roots.append(Path(local_copy_folder).expanduser())
+            if not any(_occupied(root / name) or _occupied(root / 'archives' / name)
+                       for root in roots):
                 print(f'Skipping {name}: it must be downloaded by hand from '
                       f'{dataset.get("source_url") or "its publisher"} to {archive}.')
                 continue
         selected.append(dataset)
 
     try:
-        fetch_datasets(selected, root_folder, local_copy_folder)
+        fetch_datasets(selected, root_folder, local_copy_folder,
+                       extract=extract)
     except DownloadError as e:
         raise SystemExit(str(e))
 
 def cli():
     parser = argparse.ArgumentParser(
-        description='Download datasets to a specified location.',
+        description='Save datasets in archives/<name>/ without unpacking by default.',
         epilog='Without --datasets, enabled datasets matching the filters are downloaded. '
                'Datasets requiring a manual download are skipped if unavailable. '
-               'Allow ~150 GB unpacked for the default configuration. Use --list to see the names and '
+               'Allow ~9 GiB for downloads and ~150 GiB more for extraction. Use --list to see the names and '
                '--datasets to fetch only the ones you want.')
+    parser.add_argument('--extract', '-extract', action='store_true',
+                        help='Unpack complete sources into <name>/. Download first if both folders are empty. '
+                             'The originals stay in archives/<name>/.')
     parser.add_argument('--location', type=str, help='The base folder where datasets should be downloaded. This overrides the location in the YAML file.')
     parser.add_argument('--config', type=str,
                          default=str(DEFAULT_CONFIG),
@@ -617,7 +677,7 @@ def cli():
                   f'level: {dataset_level or "-":<11}{state}'.rstrip())
         return
     main(args.location, args.config, args.datasets, args.labels, args.labeling_levels,
-         args.types, ranges)
+         args.types, ranges, extract=args.extract)
 
 if __name__ == '__main__':
     cli()

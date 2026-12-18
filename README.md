@@ -48,11 +48,43 @@ log-datasets --datasets bgl --location ./data
 log-datasets --config my_datasets.yml
 ```
 
-Running `log-datasets` without arguments downloads the default set.
-Check [disk space](#disk-space) first.
+By default, `log-datasets` saves the original downloads under `<destination>/archives/<name>/`
+without unpacking them. The destination defaults to `~/Datasets`. Running the command without
+arguments downloads the enabled datasets. Check [disk space](#disk-space) first.
 
-Each dataset goes to `<destination>/<name>/` (default `~/Datasets`). Archives are deleted after
-unpacking. An existing dataset is not downloaded again.
+### Extract datasets
+
+Use `--extract` (also accepted as `-extract`) to prepare datasets under `<destination>/<name>/`.
+The downloader checks both folders before downloading anything.
+
+| Existing contents | Default | With `--extract` |
+|---|---|---|
+| Both folders absent or empty | Download | Download and extract |
+| Only `archives/<name>/` contains the exact expected sources | Reuse saved sources | Extract from disk |
+| Missing, extra or renamed sources in a nonempty archive folder | Report and skip | Report and skip |
+| Anything in `<name>/` | Skip download | Skip download and extraction |
+
+The source check compares top-level names and file or directory types. It does not verify
+checksums or inspect archive contents. A backup such as `archives/bgl/BGL.log.xz` in place
+of `BGL.zip` prevents both download and extraction. Hidden files count too.
+
+```bash
+# Download enabled datasets that have no local files
+log-datasets
+
+# Extract BGL and HDFS from disk or download first if both folders are empty
+log-datasets --extract --datasets bgl hdfs
+
+# Download and extract Liberty in a new location in one step
+log-datasets --extract --datasets liberty --location ./data
+```
+
+You can move `~/Datasets/bgl/` elsewhere and recreate it from `~/Datasets/archives/bgl/`
+with `log-datasets --extract --datasets bgl`. To start a fresh download, move any existing
+contents out of both folders first.
+
+Plain files and selected GitHub folders are stored as supplied and copied when you use
+`--extract`. Manually downloaded archives are copied from their configured location.
 
 ## Using it in your project
 
@@ -67,13 +99,18 @@ download = ["log-datasets>=0.1"]
 from log_datasets import download, list_datasets
 
 names = [d["name"] for d in list_datasets(labels=["true"], max_download_mib=100)]
-paths = download(["hdfs", "bgl"], destination="~/Datasets")
+sources = download(["hdfs", "bgl"], destination="~/Datasets")
+sources["hdfs"]  # Path to ~/Datasets/archives/hdfs
+paths = download("hdfs", extract=True)
 paths["hdfs"]  # Path to ~/Datasets/hdfs
 ```
 
+If only the dataset folder is populated, `download()` returns that folder as found.
+A source mismatch is reported and the skipped dataset is omitted from the result.
+Other datasets continue normally.
+
 `download()` raises `ValueError` for an unknown name and `DownloadError` if any dataset fails. The
-command exits with a non-zero code in both cases. The other datasets are still downloaded, and
-running again retries only the failed ones. If a server has a temporary problem, the file is
+command exits with a non-zero code in both cases. The other datasets are still processed. If a server has a temporary problem, the file is
 tried up to three more times, after 1, 2 and 5 minutes.
 
 ## The dataset list
@@ -92,9 +129,9 @@ datasets with an unknown value for that size. These estimates do not enforce a t
 
 ## Disk space
 
-The datasets enabled by default total **~150 GB unpacked** and **~8.7 GB to download**. Liberty, Spirit
+Allow **~9 GiB for downloads** and **~150 GiB more** if you extract all enabled datasets. Liberty, Spirit
 and Thunderbird account for 97 GB of the unpacked total and lo2v1 and lo2v2 for another 31 GB — set
-`download: false` on those five and the rest fits in 22 GB, 8.9 GB of it openstack-seq-labels-19.
+`download: false` on those five and the remaining unpacked data fits in 22 GB, 8.9 GB of it openstack-seq-labels-19.
 
 The default `lo2v2` download is a subset. To download the full archive, run
 `log-datasets --datasets lo2v2-full`.
