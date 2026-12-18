@@ -86,6 +86,12 @@ contents out of both folders first.
 Plain files and selected GitHub folders are stored as supplied and copied when you use
 `--extract`. Manually downloaded archives are copied from their configured location.
 
+In a custom config, give each URL within a dataset a unique filename or folder name.
+Query parameters do not distinguish files. Set `local_copy_folder` to an existing collection
+to copy data into an empty destination. By default, the downloader prefers saved archives
+and falls back to copying the extracted folder. With `--extract`, it prefers the extracted
+folder and otherwise copies and unpacks the archives.
+
 ## Using it in your project
 
 Add it as an optional dependency and import it only where you download:

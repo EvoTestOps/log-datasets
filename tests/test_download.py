@@ -284,13 +284,52 @@ class DownloadTest(unittest.TestCase):
         with self.assertRaisesRegex(DownloadError, "by hand"):
             download(["missing"], config=config)
 
+    def test_duplicate_source_names_fail_before_download_or_reuse(self):
+        config = self.config(self.entry("one", "first/z.zip", "second/z.zip?download=1"))
+        with mock.patch("requests.get") as request:
+            for cached in (False, True):
+                if cached:
+                    (self.cache / "one").mkdir(parents=True)
+                    (self.cache / "one/z.zip").write_bytes((self.served / "z.zip").read_bytes())
+                for extract in (False, True):
+                    with self.assertRaisesRegex(DownloadError, "Duplicate source filename for one: z.zip"):
+                        download("one", config=config, extract=extract)
+            request.assert_not_called()
+        self.assertFalse((self.out / "one").exists())
+
     def test_local_copy_folder(self):
         master = self.root / "master"
-        (master / "one").mkdir(parents=True)
-        (master / "one" / "copied").touch()
-        config = self.config(self.entry("one", "missing.log"), local_copy_folder=str(master))
-        main(None, config, extract=True)
-        self.assertEqual([p.name for p in (self.out / "one").iterdir()], ["copied"])
+        archive = (self.served / "z.zip").read_bytes()
+        for layout in ("unpacked", "archives-only", "both", "neither"):
+            unpacked = layout in ("unpacked", "both")
+            archived = layout in ("archives-only", "both")
+            if unpacked:
+                (master / layout).mkdir(parents=True)
+                (master / layout / "a.log").write_text("local")
+            if archived:
+                cache = master / "archives" / layout
+                cache.mkdir(parents=True)
+                (cache / "z.zip").write_bytes(archive)
+            config = self.config(self.entry(layout, "z.zip"), local_copy_folder=str(master))
+            for extract in (False, True):
+                with self.subTest(layout=layout, extract=extract):
+                    dest = self.out / str(extract)
+                    with mock.patch("requests.get", wraps=requests.get) as request:
+                        paths = download(layout, destination=dest, config=config, extract=extract)
+                    self.assertEqual(request.call_count, int(layout == "neither"))
+                    folder = dest / layout
+                    cache = dest / "archives" / layout
+                    if unpacked and (extract or not archived):
+                        self.assertEqual(paths[layout], folder)
+                        self.assertEqual((folder / "a.log").read_text(), "local")
+                        self.assertFalse(cache.exists())
+                    else:
+                        self.assertEqual(paths[layout], folder if extract else cache)
+                        self.assertEqual((cache / "z.zip").read_bytes(), archive)
+                        if extract:
+                            self.assertEqual((folder / "a.log").read_text(), "hello\n")
+                        else:
+                            self.assertFalse(folder.exists())
 
     def test_main_honours_flags_and_filters(self):
         config = self.config(self.entry("off", "a.log", download=False, labels=True),

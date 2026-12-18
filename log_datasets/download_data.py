@@ -420,7 +420,15 @@ def _retain_sources(dataset, cache, local_cache=None):
             raise DownloadError(f'No valid URL provided for {name}.')
         parts = [(source_name(url), url) for url in urls]
 
-    sources = [cache / filename for filename, _ in parts]
+    sources = []
+    seen = set()
+    for filename, _ in parts:
+        path = cache / filename
+        if path in seen:
+            raise DownloadError(f'Duplicate source filename for {name}: {filename}. '
+                                'Each URL must have a distinct filename or folder name.')
+        seen.add(path)
+        sources.append(path)
     if _occupied(cache):
         if not _check_sources(name, cache, parts):
             return None
@@ -462,10 +470,9 @@ def fetch_dataset(dataset, root_folder, local_copy_folder=None, *, extract=False
         print(f'Skipping {name}: {folder} is nonempty. No download or extraction.')
         return folder
 
-    if not _occupied(cache) and local and _occupied(local / name):
-        if not extract:
-            print(f'Skipping {name}: {local / name} is nonempty. No download.')
-            return local / name
+    # Prefer the requested layout when the local collection has both.
+    if (local and not _occupied(cache) and _occupied(local / name)
+            and (extract or not _occupied(local_cache))):
         sources = None
     else:
         sources = _retain_sources(dataset, cache, local_cache)
