@@ -46,9 +46,9 @@ TraceBench v3 that are not downloaded here.
 Three Sandia National Labs supercomputer syslogs from the 2004–2006 USENIX
 [CFDR collection](https://www.usenix.org/cfdr-data#hpc4), gathered for Oliner and Stearley's DSN'07
 paper *What Supercomputers Say*. They share BGL's layout and label convention — leading `-` is
-normal, one label per line. Together they contain roughly 750 million lines. The downloader
+normal, one label per line. Together they contain roughly 750 million lines. With `--extract`, the downloader
 extracts the 3.4 GB of gzip archives into `liberty2.log`, `spirit2.log` and `tbird2.log`
-(97 GB in total) and removes the archives.
+(97 GB in total) and keeps the archives.
 
 ## nezha
 
@@ -222,5 +222,5 @@ pickle files containing log messages and templates.
 
 Run `log-datasets --datasets logevol --location ./data` to download it on its own.
 SharePoint calls the archive `Logevol.zip`, but it is a gzip-compressed tar archive. The
-downloader saves it under the SharePoint token in `./data/logevol/`. Extract it manually
+downloader saves it under the SharePoint token in `./data/archives/logevol/`. Extract it manually
 with `tar -xzf <filename>` from that directory. The archive is 56 MB and unpacks to 392 MB.

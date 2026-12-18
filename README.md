@@ -92,7 +92,7 @@ Add it as an optional dependency and import it only where you download:
 
 ```toml
 [project.optional-dependencies]
-download = ["log-datasets>=0.1"]
+download = ["log-datasets>=0.2"]
 ```
 
 ```python
